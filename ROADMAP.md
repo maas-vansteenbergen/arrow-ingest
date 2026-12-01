@@ -10,16 +10,6 @@ Items are a reminder of work to consider, not a commitment to implement them
 exactly as written. Revisit priorities, decisions, and milestones as the
 project evolves.
 
-## 0.2.0: Configuration contract and user experience
-
-- Completed: established the tested YAML contract and reference; added project
-  setup guidance, task-oriented examples, Python usage and troubleshooting
-  guidance; documented compatibility expectations and validated published
-  examples in CI.
-
-- [ ] Release 0.2.0 with the existing configuration contract and user
-  documentation.
-
 ## 0.3.0: Architecture and REST connector refactor
 
 Define the shared design and use an end-to-end REST refactor to test it. Design
@@ -27,10 +17,10 @@ for the breadth of REST API needs without committing to implement every feature
 or adopting another framework's runtime model. Keep the Arrow and orchestration
 boundaries.
 
- - Architecture and shared contracts
- - [ ] Align module boundaries with the framework architecture. Move cursor
-       contracts and behavior into connector-specific capability modules and
-       remove them from framework contract modules.
+- Architecture and shared contracts
+  - [x] Align module boundaries with the framework architecture. Move cursor
+    contracts and behavior into connector-specific capability modules and
+    remove them from framework contract modules.
  - [ ] Align merge types and configuration with target-specific merge
        capabilities. Move MergeStrategy, MergeConfiguration, and SCD2-related
        types into dedicated merge modules and remove them from framework

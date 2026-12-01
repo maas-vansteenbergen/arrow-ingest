@@ -13,7 +13,7 @@ import pyarrow as pa
 import pytest
 
 from arrow_ingest.connectors import RestConnector, rest
-from arrow_ingest.core import Cursor
+from arrow_ingest.cursor import Cursor
 
 
 def _json_response(payload: dict[str, Any]) -> BytesIO:
@@ -90,7 +90,7 @@ def test_sends_destination_derived_high_watermark(
         )
     )
 
-    reader = connector.read(Cursor(field="id", value=2))
+    reader = connector.read_from_cursor(Cursor(field="id", value=2))
 
     assert reader.read_all().to_pylist() == [{"id": 3, "title": "new"}]
     assert requests == [{"after_id": ["2"]}]

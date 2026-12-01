@@ -34,12 +34,10 @@ def test_rejects_missing_or_empty_configured_path(path: object) -> None:
 
 
 def test_rejects_configured_cursor() -> None:
-    connector = ParquetConnector(
-        {
-            "path": "input.parquet",
-            "cursor": {"type": "high_watermark"},
-        }
-    )
-
     with pytest.raises(ValueError, match="ParquetConnector does not support connector.cursor."):
-        connector.destination_cursor_field()
+        ParquetConnector(
+            {
+                "path": "input.parquet",
+                "cursor": {"type": "high_watermark"},
+            }
+        )

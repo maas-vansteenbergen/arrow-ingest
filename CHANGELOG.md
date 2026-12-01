@@ -4,7 +4,7 @@ All notable changes are documented in this file. Release tags follow
 [Semantic Versioning](https://semver.org/); Python package versions use the
 equivalent [PEP 440](https://peps.python.org/pep-0440/) representation.
 
-## [0.2.0] - 2026-12-01
+## [0.2.0-alpha.1] - 2026-12-01
 
 ### Added
 

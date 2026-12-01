@@ -8,11 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
 import yaml
 
 from .connectors import ParquetConnector, RestConnector
-from .core import Connector, Cursor, MergeStrategy, Target, parse_merge_configuration
+from .connectors.cursor import CursorConnector
+from .core import Connector, MergeStrategy, Target, parse_merge_configuration
 from .targets import DuckDBTarget, ParquetTarget
+from .targets.cursor import CursorTarget
 
 
 @dataclass(frozen=True)
@@ -55,8 +58,7 @@ def run_pipeline(config_path: str | Path) -> LoadResult:
 
     connector = _connector_from_config(connector_configuration)
     destination = _target_from_config(target_configuration)
-    cursor = _cursor_from_destination(connector, destination, merge.strategy)
-    stream = connector.read(cursor)
+    stream = _read_connector(connector, destination, merge.strategy)
     rows_written = destination.load(stream, merge)
 
     return LoadResult(
@@ -131,16 +133,22 @@ def _target_from_config(config: Mapping[str, Any]) -> Target:
     raise ValueError("target.type must be 'parquet' or 'duckdb'.")
 
 
-def _cursor_from_destination(
+def _read_connector(
     connector: Connector,
     destination: Target,
     strategy: MergeStrategy,
-) -> Cursor | None:
+) -> pa.RecordBatchReader:
+    if not isinstance(connector, CursorConnector):
+        return connector.read()
+
     field = connector.destination_cursor_field()
     if field is None:
-        return None
-    if strategy not in (MergeStrategy.APPEND, MergeStrategy.SCD2, MergeStrategy.UPSERT):
+        return connector.read()
+    if strategy not in (MergeStrategy.APPEND, MergeStrategy.UPSERT, MergeStrategy.SCD2):
         raise ValueError(
             "A destination-derived cursor requires merge strategy 'append', 'upsert', or 'scd2'."
         )
-    return destination.read_cursor(field)
+    if not isinstance(destination, CursorTarget):
+        raise ValueError("The configured target does not support destination-derived cursors.")
+
+    return connector.read_from_cursor(destination.read_cursor(field))

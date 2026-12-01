@@ -1,7 +1,8 @@
 """Arrow-native ingestion primitives."""
 
 from .connectors import ParquetConnector, RestConnector
-from .core import Connector, Cursor, MergeConfiguration, MergeStrategy, SCD2Configuration, Target
+from .core import Connector, MergeConfiguration, MergeStrategy, SCD2Configuration, Target
+from .cursor import Cursor
 from .runner import LoadResult, run_pipeline
 from .targets import DuckDBTarget, ParquetTarget
 

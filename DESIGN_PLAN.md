@@ -27,8 +27,8 @@ architectural decision.
 1. Arrow is the data contract
    - Connectors emit `pyarrow.RecordBatchReader` streams.
    - Targets consume those streams.
-   - Framework-specific data structures must not cross the connector-target
-     boundary.
+   - Arrow streams carry record data; configured destination-derived cursors
+     may flow from targets to connectors.
    - Implementations should minimize conversions, copies, and full-stream
      materialization.
 
