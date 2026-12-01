@@ -9,6 +9,19 @@ and destinations. It favors explicit configuration, predictable behavior, and
 a deliberately constrained abstraction surface over a general-purpose data
 platform.
 
+## Architectural hierarchy
+This document defines the architecture of the framework and its public contracts.
+
+Individual runtime concepts and behavioral capabilities may define
+component-specific design documents. These documents describe the internal
+architecture of a component while remaining consistent with the framework-level
+principles defined here.
+
+Component design documents may introduce internal implementation
+abstractions. These abstractions are implementation details and do not
+constitute framework concepts unless explicitly adopted through an
+architectural decision.
+
 ## Core contracts
 
 1. Arrow is the data contract
@@ -34,6 +47,8 @@ platform.
 4. Merge strategy is explicit
    - Every load declares a merge strategy.
    - The strategy set is append, replace, upsert, and SCD2.
+   - Merge strategies describe how a target applies data; they are not
+     independent runtime abstractions.
    - Each target must reject strategies it cannot implement correctly.
    - Merge state is retained only when required by the selected strategy.
    - Merge behavior is explicit, validated, and does not add hidden metadata
@@ -64,6 +79,7 @@ Pipeline runtime abstraction.
 - Incremental loading is opt-in. Cursor behavior must be explicitly configured
   or use documented defaults, not inferred.
 - Derive cursor state from retained destination data whenever possible.
+- Cursors are connector capabilities rather than framework-managed runtime objects.
 - Connectors own cursor semantics; targets expose only the destination
   operations needed to resolve cursor positions and manage explicitly
   configured checkpoints.
@@ -87,20 +103,26 @@ Pipeline runtime abstraction.
 
 ## Abstraction boundaries
 
-The data-flow runtime concepts are:
+The core runtime concepts are:
 
 - Connector
-- Cursor
 - Arrow stream
+- Transform
 - Target
-- Merge strategy
 
-The framework does not expose Pipeline, Flow, Stage, Source, Resource, Asset,
-Dataset, Block, Node, or registry abstractions. Configuration may describe an
-ingestion workflow, but the framework does not model that workflow as an
-independent runtime object. Stateless integration entry points may execute a
-configuration and return operational load results without introducing a
-workflow runtime model.
+Implementations may introduce internal abstractions where needed. Such abstractions
+must remain implementation details and must not become additional framework concepts
+without an explicit architectural decision.
+Common behavioral capabilities include:
+
+- Incremental loading through connector cursors
+- Target-specific merge strategies
+
+The framework does not expose Pipeline, Flow, Stage, Source, Resource, Asset, Dataset,
+Block, Node, or registry abstractions. Configuration may describe an ingestion workflow,
+but the framework does not model that workflow as an independent runtime object.
+Stateless integration entry points may execute a configuration and return operational
+load results without introducing a workflow runtime model.
 
 ## Operational boundaries
 
