@@ -16,7 +16,7 @@ from .connectors.cursor import CursorConnector
 from .core import Connector, Target
 from .targets import DuckDBTarget, ParquetTarget
 from .targets.cursor import CursorTarget
-from .targets.merge import MergeStrategy, parse_merge_configuration
+from .targets.merge import MergeStrategy
 
 
 @dataclass(frozen=True)
@@ -55,16 +55,10 @@ def run_pipeline(config_path: str | Path) -> LoadResult:
     configuration = _resolve_local_paths(configuration, path.parent)
     connector_configuration = _required_mapping(configuration, "connector")
     target_configuration = _required_mapping(configuration, "target")
-    try:
-        merge_configuration = target_configuration["merge"]
-    except KeyError as error:
-        raise ValueError("target.merge must be defined.") from error
-    merge = parse_merge_configuration(merge_configuration)
-
     connector = _connector_from_config(connector_configuration)
     destination = _target_from_config(target_configuration)
-    stream = _read_connector(connector, destination, merge.strategy)
-    rows_written = destination.load(stream, merge)
+    stream = _read_connector(connector, destination)
+    rows_written = destination.load(stream)
 
     return LoadResult(
         rows_written=rows_written,
@@ -141,7 +135,6 @@ def _target_from_config(config: Mapping[str, Any]) -> Target:
 def _read_connector(
     connector: Connector,
     destination: Target,
-    strategy: MergeStrategy,
 ) -> pa.RecordBatchReader:
     if not isinstance(connector, CursorConnector):
         return connector.read()
@@ -149,7 +142,11 @@ def _read_connector(
     field = connector.destination_cursor_field()
     if field is None:
         return connector.read()
-    if strategy not in (MergeStrategy.APPEND, MergeStrategy.UPSERT, MergeStrategy.SCD2):
+    if destination.merge.strategy not in (
+        MergeStrategy.APPEND,
+        MergeStrategy.UPSERT,
+        MergeStrategy.SCD2,
+    ):
         raise ValueError(
             "A destination-derived cursor requires merge strategy 'append', 'upsert', or 'scd2'."
         )

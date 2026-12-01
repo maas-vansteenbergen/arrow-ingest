@@ -9,7 +9,6 @@ import pytest
 
 from arrow_ingest.core import Target
 from arrow_ingest.targets import DuckDBTarget, ParquetTarget
-from arrow_ingest.targets.merge import MergeConfiguration, MergeStrategy, SCD2Configuration
 
 SCHEMA = pa.schema(
     [
@@ -18,23 +17,21 @@ SCHEMA = pa.schema(
         pa.field("version", pa.int64()),
     ]
 )
-MERGE = MergeConfiguration(
-    MergeStrategy.SCD2,
-    ("id",),
-    SCD2Configuration(
-        tracked_fields=("title",),
-        effective_at="version",
-        valid_from="valid_from",
-        valid_to="valid_to",
-        is_current="is_current",
-    ),
-)
+MERGE = {
+    "strategy": "scd2",
+    "keys": ["id"],
+    "tracked_fields": ["title"],
+    "effective_at": "version",
+    "valid_from": "valid_from",
+    "valid_to": "valid_to",
+    "is_current": "is_current",
+}
 
 
 def _target(kind: str, path: Path) -> Target:
     if kind == "duckdb":
-        return DuckDBTarget({"path": str(path), "table": "products"})
-    return ParquetTarget({"path": str(path)})
+        return DuckDBTarget({"path": str(path), "table": "products", "merge": MERGE})
+    return ParquetTarget({"path": str(path), "merge": MERGE})
 
 
 def _reader(rows: dict[str, list[object]]) -> pa.RecordBatchReader:
@@ -67,13 +64,12 @@ def test_rejects_null_effective_values_without_changing_destination(
     path = tmp_path / ("products.duckdb" if kind == "duckdb" else "products.parquet")
     target = _target(kind, path)
     if existing:
-        target.load(_reader({"id": [1], "title": ["original"], "version": [10]}), MERGE)
+        target.load(_reader({"id": [1], "title": ["original"], "version": [10]}))
 
     versions = [None, 20] if null_key == 1 else [20, None]
     with pytest.raises(ValueError, match="Incoming SCD2 effective_at values must not be null"):
         target.load(
-            _reader({"id": [1, 2], "title": ["updated", "new"], "version": versions}),
-            MERGE,
+            _reader({"id": [1, 2], "title": ["updated", "new"], "version": versions})
         )
 
     if existing:
@@ -91,7 +87,7 @@ def test_rejects_null_effective_values_without_changing_destination(
 def test_rejects_existing_current_rows_with_null_valid_from(tmp_path: Path, kind: str) -> None:
     path = tmp_path / ("products.duckdb" if kind == "duckdb" else "products.parquet")
     target = _target(kind, path)
-    target.load(_reader({"id": [1], "title": ["original"], "version": [10]}), MERGE)
+    target.load(_reader({"id": [1], "title": ["original"], "version": [10]}))
     if kind == "duckdb":
         with duckdb.connect(str(path)) as connection:
             connection.execute("UPDATE products SET version = NULL, valid_from = NULL")
@@ -104,6 +100,6 @@ def test_rejects_existing_current_rows_with_null_valid_from(tmp_path: Path, kind
         pq.write_table(pa.Table.from_pylist(rows, schema=nullable_schema), path)
 
     with pytest.raises(ValueError, match="Current SCD2 rows must have a non-null valid_from"):
-        target.load(_reader({"id": [1], "title": ["updated"], "version": [20]}), MERGE)
+        target.load(_reader({"id": [1], "title": ["updated"], "version": [20]}))
 
     assert _rows(kind, path) == [(1, "original", None, None, None, True)]

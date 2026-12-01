@@ -20,20 +20,21 @@ from ._upsert import (
     validate_incoming_keys,
     validate_key_fields,
 )
-from .merge import MergeConfiguration, MergeStrategy
+from .merge import MergeStrategy, parse_target_merge_configuration
 
 
 class DuckDBTarget:
     """Write an Arrow stream to a table in a local DuckDB database.
 
     Args:
-        target: Target configuration containing the database ``path`` and
-            destination ``table``.
+        target: Target configuration containing the database ``path``,
+            destination ``table``, and ``merge`` settings.
     """
 
     def __init__(self, target: Mapping[str, Any]) -> None:
         self._database = _required_string(target, "path")
         self._table = _table_name(target)
+        self.merge = parse_target_merge_configuration(target)
 
     def read_cursor(self, field: str) -> Cursor | None:
         """Read the largest persisted integer value for a table field.
@@ -65,7 +66,7 @@ class DuckDBTarget:
             raise ValueError(f"Cursor field {field!r} in the DuckDB table must be an integer.")
         return Cursor(field, value)
 
-    def load(self, stream: pa.RecordBatchReader, merge: MergeConfiguration) -> int:
+    def load(self, stream: pa.RecordBatchReader) -> int:
         """Load an Arrow stream into the configured DuckDB table.
 
         Args:
@@ -76,9 +77,10 @@ class DuckDBTarget:
             The number of incoming rows written to the table.
 
         Raises:
-            ValueError: If the merge strategy, input keys, or schemas are
-                incompatible with the destination.
+            ValueError: If the configured merge strategy, input keys, or
+                schemas are incompatible with the destination.
         """
+        merge = self.merge
         connection = _connect(self._database)
         try:
             connection.register("arrow_ingest_stream", stream)
