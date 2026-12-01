@@ -311,9 +311,8 @@ destination.
 
 Configuration errors can be reported during setup or while a load runs. Source
 records, incoming schemas, and destination state are validated when they are
-available, so valid YAML alone doesn't guarantee a successful load. Use the
-field or component named in an error to correct the configuration or data.
-Don't rely on implicit type conversion.
+available. Use the field or component named in an error to correct the
+configuration or data. Don't rely on implicit type conversion.
 
 The following examples show corrected configurations. Replace the example paths
 and URL with values for your source and destination.
@@ -387,3 +386,9 @@ target:
 
 Make sure the API's cursor behavior is compatible with your load. See
 [Load incrementally](#load-incrementally) for the assumptions to consider.
+
+## Authoring this reference
+
+Before documenting supported YAML behavior, establish it with
+configuration-behavior tests. Follow the
+[configuration change workflow](../CONTRIBUTING.md#yaml-configuration-changes).

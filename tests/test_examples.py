@@ -3,6 +3,7 @@ from __future__ import annotations
 import gzip
 import json
 import shutil
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -15,17 +16,15 @@ import pytest
 from arrow_ingest import run_pipeline
 from arrow_ingest.connectors import rest
 
-PRODUCT_INGESTION_EXAMPLE_DIRECTORY = Path(__file__).parents[1] / "examples" / "product-ingestion"
-REST_TO_PARQUET_EXAMPLE_DIRECTORY = Path(__file__).parents[1] / "examples" / "rest-to-parquet"
-STACKOVERFLOW_EXAMPLE_DIRECTORY = Path(__file__).parents[1] / "examples" / "stackoverflow"
+EXAMPLES_DIRECTORY = Path(__file__).parents[1] / "examples"
 
 
-def test_rest_to_parquet_example_paginates_and_writes_parquet(
-    tmp_path,
+def check_rest_to_parquet_example(
+    pipelines: tuple[Path, ...],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    project_directory = tmp_path / "rest-to-parquet"
-    shutil.copytree(REST_TO_PARQUET_EXAMPLE_DIRECTORY, project_directory)
+    (pipeline,) = pipelines
+    project_directory = pipeline.parent
     requests: list[dict[str, list[str]]] = []
 
     def fake_urlopen(request: Request, timeout: float) -> BytesIO:
@@ -47,7 +46,7 @@ def test_rest_to_parquet_example_paginates_and_writes_parquet(
 
     monkeypatch.setattr(rest, "urlopen", fake_urlopen)
 
-    result = run_pipeline(project_directory / "pipeline.yaml")
+    result = run_pipeline(pipeline)
 
     products = pq.read_table(project_directory / "output" / "products.parquet")
 
@@ -59,16 +58,11 @@ def test_rest_to_parquet_example_paginates_and_writes_parquet(
     assert products.column("id").to_pylist() == list(range(1, 12))
 
 
-def test_rest_example_writes_to_duckdb(
-    tmp_path,
+def check_rest_example(
+    pipelines: tuple[Path, ...],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    project_directory = tmp_path / "product-ingestion"
-    shutil.copytree(
-        PRODUCT_INGESTION_EXAMPLE_DIRECTORY,
-        project_directory,
-        ignore=shutil.ignore_patterns("output"),
-    )
+    (pipeline,) = pipelines
     monkeypatch.setattr(
         rest,
         "urlopen",
@@ -89,7 +83,7 @@ def test_rest_example_writes_to_duckdb(
         ),
     )
 
-    result = run_pipeline(project_directory / "pipelines" / "products.yaml")
+    result = run_pipeline(pipeline)
 
     with duckdb.connect(result.destination) as connection:
         rows = connection.execute(
@@ -100,14 +94,12 @@ def test_rest_example_writes_to_duckdb(
     assert rows == [(1, "Widget", 10.0, "tools", 5)]
 
 
-def test_append_example_retains_records_from_repeated_loads(tmp_path) -> None:
-    project_directory = tmp_path / "product-ingestion"
-    shutil.copytree(
-        PRODUCT_INGESTION_EXAMPLE_DIRECTORY,
-        project_directory,
-        ignore=shutil.ignore_patterns("output"),
-    )
-    pipeline = project_directory / "pipelines" / "products-append.yaml"
+def check_append_example(
+    pipelines: tuple[Path, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (pipeline,) = pipelines
+    project_directory = pipeline.parent.parent
 
     first_result = run_pipeline(pipeline)
     second_result = run_pipeline(pipeline)
@@ -119,16 +111,11 @@ def test_append_example_retains_records_from_repeated_loads(tmp_path) -> None:
     assert products.column("id").to_pylist() == [1, 2, 1, 2]
 
 
-def test_stackoverflow_example_resumes_from_destination_watermark(
-    tmp_path,
+def check_stackoverflow_example(
+    pipelines: tuple[Path, ...],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    project_directory = tmp_path / "stackoverflow"
-    shutil.copytree(
-        STACKOVERFLOW_EXAMPLE_DIRECTORY,
-        project_directory,
-        ignore=shutil.ignore_patterns("output"),
-    )
+    (pipeline,) = pipelines
     requests: list[dict[str, list[str]]] = []
     delays: list[float] = []
     records = [
@@ -149,7 +136,6 @@ def test_stackoverflow_example_resumes_from_destination_watermark(
 
     monkeypatch.setattr(rest, "urlopen", fake_urlopen)
     monkeypatch.setattr(rest, "sleep", delays.append)
-    pipeline = project_directory / "pipelines" / "questions.yaml"
     first = run_pipeline(pipeline)
     second = run_pipeline(pipeline)
 
@@ -173,16 +159,15 @@ def test_stackoverflow_example_resumes_from_destination_watermark(
     assert rows == [(row["question_id"], row["creation_date"], row["link"]) for row in records]
 
 
-def test_scd2_example_creates_history_from_static_parquet_snapshots(tmp_path) -> None:
-    project_directory = tmp_path / "product-ingestion"
-    shutil.copytree(
-        PRODUCT_INGESTION_EXAMPLE_DIRECTORY,
-        project_directory,
-        ignore=shutil.ignore_patterns("output"),
-    )
+def check_scd2_example(
+    pipelines: tuple[Path, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    initial_pipeline, update_pipeline = pipelines
+    project_directory = initial_pipeline.parent.parent
 
-    first_result = run_pipeline(project_directory / "pipelines" / "products-scd2-initial.yaml")
-    second_result = run_pipeline(project_directory / "pipelines" / "products-scd2-update.yaml")
+    first_result = run_pipeline(initial_pipeline)
+    second_result = run_pipeline(update_pipeline)
 
     history = pq.read_table(project_directory / "output" / "products-history.parquet")
 
@@ -217,3 +202,46 @@ def test_scd2_example_creates_history_from_static_parquet_snapshots(tmp_path) ->
             "is_current": True,
         },
     ]
+
+
+EXAMPLE_CASES: list[
+    tuple[tuple[str, ...], Callable[[tuple[Path, ...], pytest.MonkeyPatch], None]]
+] = [
+    (("rest-to-parquet/pipeline.yaml",), check_rest_to_parquet_example),
+    (("product-ingestion/pipelines/products.yaml",), check_rest_example),
+    (("product-ingestion/pipelines/products-append.yaml",), check_append_example),
+    (("stackoverflow/pipelines/questions.yaml",), check_stackoverflow_example),
+    (
+        (
+            "product-ingestion/pipelines/products-scd2-initial.yaml",
+            "product-ingestion/pipelines/products-scd2-update.yaml",
+        ),
+        check_scd2_example,
+    ),
+]
+
+
+def test_all_published_pipelines_have_example_cases() -> None:
+    discovered = {
+        path.relative_to(EXAMPLES_DIRECTORY).as_posix()
+        for path in EXAMPLES_DIRECTORY.rglob("*")
+        if path.is_file() and path.suffix in {".yaml", ".yml"}
+    }
+    covered = {path for paths, _ in EXAMPLE_CASES for path in paths}
+    assert discovered == covered
+
+
+@pytest.mark.parametrize(
+    ("paths", "check_example"),
+    EXAMPLE_CASES,
+    ids=[check.__name__ for _, check in EXAMPLE_CASES],
+)
+def test_published_pipeline_example(
+    paths: tuple[str, ...],
+    check_example: Callable[[tuple[Path, ...], pytest.MonkeyPatch], None],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    examples_copy = tmp_path / "examples"
+    shutil.copytree(EXAMPLES_DIRECTORY, examples_copy, ignore=shutil.ignore_patterns("output"))
+    check_example(tuple(examples_copy / path for path in paths), monkeypatch)
