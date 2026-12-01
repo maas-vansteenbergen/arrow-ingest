@@ -28,8 +28,6 @@ or adopting another framework's runtime model. Keep the Arrow and orchestration
 boundaries.
 
  - Architecture and shared contracts
- - [ ] Formalize the framework architecture, including runtime concepts,
-       behavioral capabilities, and component design documents.
  - [ ] Align module boundaries with the framework architecture. Move cursor
        contracts and behavior into connector-specific capability modules and
        remove them from framework contract modules.
@@ -40,38 +38,22 @@ boundaries.
  - [ ] Add a transformation protocol to the framework contracts and define
        the transformation boundary. Transformations must consume and emit
        Arrow streams without expanding the framework runtime model.
- - [ ] Define component responsibilities and shared contracts; separate
-       configuration parsing and validation from execution without adding a
+ - [ ] Separate yaml parsing and validation from execution without adding a
        pipeline runtime abstraction.
- - [ ] Preserve the documented configuration contract and choose the simplest
-       suitable validation approach, including whether Pydantic's validation
-       benefits justify its dependency and coercion behavior.
-       
-- Shared design and configuration
-  - [ ] Define component responsibilities and shared contracts; separate
-    configuration parsing and validation from execution without adding a
-    pipeline runtime abstraction. Preserve the documented configuration
-    contract and choose the simplest suitable validation approach, including
-    whether Pydantic's validation benefits justify its dependency and coercion.
-  - [ ] Specify the explicit cursor and watermark contract, including merge
-    interactions, source assumptions (ordering, ties, boundaries, and late
-    arrivals), unsupported cases, and recovery behavior.
-  - [ ] Define the REST response-shaping boundary and how it differs from
-    general transformations planned for 0.4.0.
 
 - REST design and implementation
   - [ ] Inventory REST API capabilities, using
     [dlt's REST configuration](https://dlthub.com/docs/dlt-ecosystem/verified-sources/rest_api/basic#source-configuration)
     as a reference. Classify each as supported, accommodated but deferred, or
     out of scope; choose representative APIs and document the selected scope.
+  - [ ] Make a shared design that should easily encompass the wished for features
+    without adding pipeline runtime abstractions.
   - [ ] Refactor the REST connector around the shared design. Implement the
     selected capabilities, reject unsupported configurations, and keep
     deferred capabilities in the backlog. Define safe pagination and
     credential-handling behavior.
 
 - Compatibility, testing, and documentation
-  - [ ] Preserve documented YAML and Python behavior or document breaking
-    changes and migration guidance.
   - [ ] Test selected REST behavior, cursor boundaries and replay, diagnostics
     for secret exposure, representative connector-target-merge combinations,
     and failure and retry paths using controlled data.
