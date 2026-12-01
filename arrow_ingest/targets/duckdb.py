@@ -10,7 +10,8 @@ from typing import Any
 import duckdb
 import pyarrow as pa
 
-from ..core import Cursor, MergeConfiguration, MergeStrategy
+from ..core import MergeConfiguration, MergeStrategy
+from ..cursor import Cursor
 from ._duckdb_relations import row_count as duckdb_row_count
 from ._duckdb_relations import table_exists, table_schema
 from ._scd2 import apply_scd2, scd2_configuration

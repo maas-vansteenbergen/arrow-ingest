@@ -20,19 +20,6 @@ class MergeStrategy(StrEnum):
 
 
 @dataclass(frozen=True)
-class Cursor:
-    """Represent a destination-derived position for incremental connector reads.
-
-    Attributes:
-        field: The source field used to order records.
-        value: The last loaded value for the field.
-    """
-
-    field: str
-    value: int
-
-
-@dataclass(frozen=True)
 class MergeConfiguration:
     """Define the strategy and fields that control a target load.
 
@@ -109,18 +96,8 @@ class SCD2Configuration:
 class Connector(Protocol):
     """An external system that emits an Arrow stream."""
 
-    def destination_cursor_field(self) -> str | None:
-        """Return the destination field used to derive this connector's cursor.
-
-        Returns:
-            The configured cursor field, or ``None`` when no cursor is configured.
-        """
-
-    def read(self, cursor: Cursor | None = None) -> pa.RecordBatchReader:
+    def read(self) -> pa.RecordBatchReader:
         """Return the connector's records as an Arrow stream.
-
-        Args:
-            cursor: The previously loaded position to use for incremental reads.
 
         Returns:
             A reader that yields the connector's Arrow record batches.
@@ -129,16 +106,6 @@ class Connector(Protocol):
 
 class Target(Protocol):
     """A destination that consumes an Arrow stream."""
-
-    def read_cursor(self, field: str) -> Cursor | None:
-        """Return the maximum persisted integer value for a destination field.
-
-        Args:
-            field: The destination field to inspect.
-
-        Returns:
-            The persisted high-watermark cursor, or ``None`` when unavailable.
-        """
 
     def load(self, stream: pa.RecordBatchReader, merge: MergeConfiguration) -> int:
         """Load an Arrow stream and return the number of written rows.

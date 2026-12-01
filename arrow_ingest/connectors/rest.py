@@ -17,7 +17,13 @@ from urllib.request import Request, urlopen
 
 import pyarrow as pa
 
-from ..core import Cursor
+from ..cursor import Cursor
+from .rest_cursor import (
+    HighWatermarkCursorConfiguration,
+    cursor_request_parameters,
+    high_watermark_cursor,
+    validate_cursor,
+)
 
 ARROW_TYPES: dict[str, pa.DataType] = {
     "int64": pa.int64(),
@@ -43,12 +49,6 @@ class _RequestControls:
     response_backoff_field: str | None
 
 
-@dataclass(frozen=True)
-class _HighWatermarkCursorConfiguration:
-    field: str
-    request_param: str
-
-
 class RestConnector:
     """Fetch a JSON collection from a configured REST endpoint.
 
@@ -70,10 +70,14 @@ class RestConnector:
             ValueError: If the configured schema or cursor is invalid.
         """
         schema = _schema(self._connector["schema"])
-        cursor = _high_watermark_cursor(self._connector.get("cursor"), schema)
+        cursor = high_watermark_cursor(self._connector.get("cursor"), schema)
         return cursor.field if cursor is not None else None
 
-    def read(self, cursor: Cursor | None = None) -> pa.RecordBatchReader:
+    def read(self) -> pa.RecordBatchReader:
+        """Fetch all records and expose them as an Arrow stream."""
+        return self._read(None)
+
+    def read_from_cursor(self, cursor: Cursor | None) -> pa.RecordBatchReader:
         """Fetch records and expose them as an Arrow stream.
 
         Args:
@@ -89,9 +93,12 @@ class RestConnector:
             HTTPError: If a non-retryable HTTP response is received.
             URLError: If a request fails after the configured retries.
         """
+        return self._read(cursor)
+
+    def _read(self, cursor: Cursor | None) -> pa.RecordBatchReader:
         schema = _schema(self._connector["schema"])
-        cursor_configuration = _high_watermark_cursor(self._connector.get("cursor"), schema)
-        _validate_cursor(cursor, cursor_configuration)
+        cursor_configuration = high_watermark_cursor(self._connector.get("cursor"), schema)
+        validate_cursor(cursor, cursor_configuration)
         request = _request_configuration(
             self._connector,
             cursor_configuration,
@@ -123,12 +130,11 @@ class RestConnector:
 
 def _request_configuration(
     connector: Mapping[str, Any],
-    cursor_configuration: _HighWatermarkCursorConfiguration | None,
+    cursor_configuration: HighWatermarkCursorConfiguration | None,
     cursor: Cursor | None,
 ) -> _RequestConfiguration:
     parameters = _static_query_parameters(connector.get("params"))
-    if cursor_configuration is not None and cursor is not None:
-        parameters[cursor_configuration.request_param] = str(cursor.value)
+    parameters.update(cursor_request_parameters(cursor_configuration, cursor))
 
     return _RequestConfiguration(
         url=_with_query_parameters(
@@ -145,46 +151,6 @@ def _request_configuration(
 
 def _schema(schema: Mapping[str, str]) -> pa.Schema:
     return pa.schema([pa.field(name, _arrow_type(type_name)) for name, type_name in schema.items()])
-
-
-def _high_watermark_cursor(
-    configured_cursor: Any,
-    schema: pa.Schema,
-) -> _HighWatermarkCursorConfiguration | None:
-    if configured_cursor is None:
-        return None
-    if not isinstance(configured_cursor, Mapping):
-        raise ValueError("connector.cursor must be a mapping.")
-    if configured_cursor.get("type") != "high_watermark":
-        raise ValueError("connector.cursor.type must be 'high_watermark'.")
-
-    field = configured_cursor.get("field")
-    request_param = configured_cursor.get("request_param")
-    if not isinstance(field, str) or not field:
-        raise ValueError("connector.cursor.field must be a non-empty string.")
-    if not isinstance(request_param, str) or not request_param:
-        raise ValueError("connector.cursor.request_param must be a non-empty string.")
-
-    field_index = schema.get_field_index(field)
-    if field_index == -1:
-        raise ValueError(f"connector.cursor.field {field!r} must be declared in connector.schema.")
-    if schema.field(field_index).type != pa.int64():
-        raise ValueError("connector.cursor.field must have declared type 'int64'.")
-    return _HighWatermarkCursorConfiguration(field=field, request_param=request_param)
-
-
-def _validate_cursor(
-    cursor: Cursor | None,
-    configuration: _HighWatermarkCursorConfiguration | None,
-) -> None:
-    if cursor is None:
-        return
-    if configuration is None:
-        raise ValueError("RestConnector received a cursor but connector.cursor is not configured.")
-    if cursor.field != configuration.field:
-        raise ValueError(
-            f"Cursor field {cursor.field!r} does not match configured field {configuration.field!r}."
-        )
 
 
 def _fetch_payload(request_configuration: _RequestConfiguration) -> dict[str, Any]:

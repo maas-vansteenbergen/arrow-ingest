@@ -9,10 +9,11 @@ import pyarrow.parquet as pq
 import pytest
 
 from arrow_ingest.connectors import ParquetConnector, RestConnector, rest
-from arrow_ingest.core import MergeStrategy
+from arrow_ingest.core import MergeConfiguration, MergeStrategy
+from arrow_ingest.cursor import Cursor
 from arrow_ingest.runner import (
     _connector_from_config,
-    _cursor_from_destination,
+    _read_connector,
     _target_from_config,
 )
 from arrow_ingest.targets import DuckDBTarget, ParquetTarget
@@ -70,14 +71,27 @@ def test_rejects_unknown_target_type() -> None:
     "strategy",
     [MergeStrategy.APPEND, MergeStrategy.UPSERT, MergeStrategy.SCD2],
 )
-def test_derives_cursor_from_destination_for_incremental_merges(
+def test_reads_from_destination_cursor_for_incremental_merges(
     tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
     high_watermark_connector: RestConnector,
     strategy: MergeStrategy,
 ) -> None:
-    destination = DuckDBTarget({"path": str(tmp_path / "warehouse.duckdb"), "table": "items"})
+    destination_path = tmp_path / "items.parquet"
+    pq.write_table(pa.table({"id": [4]}), destination_path)
+    destination = ParquetTarget({"path": str(destination_path)})
+    received_cursors: list[Cursor | None] = []
 
-    assert _cursor_from_destination(high_watermark_connector, destination, strategy) is None
+    def fake_read(cursor: Cursor | None = None) -> pa.RecordBatchReader:
+        received_cursors.append(cursor)
+        return pa.RecordBatchReader.from_batches(pa.schema([pa.field("id", pa.int64())]), [])
+
+    monkeypatch.setattr(high_watermark_connector, "read_from_cursor", fake_read)
+
+    stream = _read_connector(high_watermark_connector, destination, strategy)
+
+    assert received_cursors == [Cursor(field="id", value=4)]
+    assert stream.schema == pa.schema([pa.field("id", pa.int64())])
 
 
 def test_rejects_destination_cursor_without_incremental_merge(
@@ -89,7 +103,25 @@ def test_rejects_destination_cursor_without_incremental_merge(
         ValueError,
         match="A destination-derived cursor requires merge strategy 'append', 'upsert', or 'scd2'.",
     ):
-        _cursor_from_destination(high_watermark_connector, destination, MergeStrategy.REPLACE)
+        _read_connector(high_watermark_connector, destination, MergeStrategy.REPLACE)
+
+
+def test_rejects_target_without_cursor_capability(
+    high_watermark_connector: RestConnector,
+) -> None:
+    class TargetWithoutCursor:
+        def load(self, stream: pa.RecordBatchReader, merge: MergeConfiguration) -> int:
+            return 0
+
+    with pytest.raises(
+        ValueError,
+        match="The configured target does not support destination-derived cursors.",
+    ):
+        _read_connector(
+            high_watermark_connector,
+            TargetWithoutCursor(),
+            MergeStrategy.APPEND,
+        )
 
 
 def test_runs_pipeline_with_paths_relative_to_configuration(tmp_path) -> None:
