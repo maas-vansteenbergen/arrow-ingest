@@ -37,18 +37,36 @@ Run `just coverage` to generate branch coverage reports. Run
 distribution and wheel. Read [RELEASING.md](./RELEASING.md) for the release
 process.
 
+### YAML configuration changes
+
+Before updating user-facing documentation for supported YAML behavior, add or
+update configuration-behavior tests that establish the contract. Cover affected
+fields, defaults, accepted values, and validation as applicable. Once the tests
+establish the behavior, update the configuration reference and any other
+affected user-facing documentation.
+
+### Add tests for published pipeline examples
+
+Every YAML pipeline file in `examples/` must have a corresponding test case
+to prevent examples from drifting out of sync with the supported configuration
+contract. When you add a pipeline:
+
+1. Write a check function in `tests/test_examples.py` that runs the pipeline
+   with appropriate fixtures or mocked responses.
+2. Register the function in the `EXAMPLE_CASES` list with the pipeline's
+   relative path.
+
+The test `test_all_published_pipelines_have_example_cases` enforces that every
+published example is registered. If you add a pipeline file without a test, CI
+fails.
+
 ## Design guidelines
 
-- Preserve the Arrow stream boundary: connectors emit
-  `pyarrow.RecordBatchReader` and targets consume it.
-- Keep the public abstraction surface small. Do not introduce pipeline,
-  registry, or state-manager abstractions unless a concrete requirement
-  cannot be met by the existing connector-target contract.
-- Preserve explicit configuration and validation. Do not add hidden metadata
-  columns or implicit persistence.
-- Add or update tests in `tests/` for every behavior change.
-- Update the README when changing supported configuration, public APIs, or
-  merge behavior.
+Follow the architectural principles and boundaries in the
+[design plan](./DESIGN_PLAN.md).
+
+Update the README when changing supported configuration, public APIs, or merge
+behavior.
 
 ## Documentation style
 

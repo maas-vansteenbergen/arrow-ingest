@@ -113,20 +113,8 @@ result = run_pipeline("pipelines/products.yaml")
 print(result.rows_written)
 ```
 
-Pass the YAML file's path as a string or `pathlib.Path`. A relative configuration
-path is resolved from the current working directory. Local source and target
-paths in the YAML are resolved relative to the YAML file.
-
-On success, the function returns a `LoadResult` with `rows_written`,
-`column_count`, and `destination`. The row count represents incoming rows
-processed; for SCD2, it includes unchanged rows that don't create a new
-version. The column count is for the incoming schema, and the destination is
-the resolved target path (or `:memory:` for an in-memory DuckDB target).
-
-Failures propagate as exceptions rather than returning a result. For example,
-invalid configuration can raise `ValueError`, and file access can raise
-`OSError`. Source and target operations can raise other exceptions; handle them
-in the calling application or orchestration system.
+For paths, results, and errors, see
+[Run a configuration from Python](./docs/run-from-python.md).
 
 ## Organize a project
 
@@ -142,12 +130,26 @@ example, see [Stack Overflow ingestion](./examples/stackoverflow/).
 
 ## Project status
 
-The project is in the `0.x` alpha series. Read [CHANGELOG.md](./CHANGELOG.md)
-for release notes and known limitations, and [ROADMAP.md](./ROADMAP.md) for
-planned work and open decisions.
+The project is in the `0.x` alpha series. Its Python APIs and declarative YAML
+configuration are experimental and may change. The supported Python API
+surface has not yet been fully defined; an exported symbol alone doesn't
+establish a separate stability guarantee.
+
+Within a stable `0.MINOR` release line, patch releases preserve documented
+behavior, including documented YAML and Python behavior, except when a security
+fix requires a change. A new `0.MINOR.0` release may introduce incompatible
+changes. 
+
+Before upgrading, review [CHANGELOG.md](./CHANGELOG.md) for release notes,
+breaking changes, migration guidance, and known limitations. Update affected
+YAML configurations or Python integrations as needed and rerun their tests.
+See [RELEASING.md](./RELEASING.md#version-policy) for the version policy and
+[ROADMAP.md](./ROADMAP.md) for planned work and open decisions.
 
 ## Contributing
 
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) for the development workflow,
 required checks, design guidelines, documentation standards, and release
-process.
+process. Supported YAML behavior must be established by
+[configuration-behavior tests](./CONTRIBUTING.md#yaml-configuration-changes)
+before user-facing documentation is updated.

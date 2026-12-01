@@ -12,114 +12,86 @@ project evolves.
 
 ## 0.2.0: Configuration contract and user experience
 
-- YAML behavior contract
-  - [x] Inventory every supported YAML field, default, and accepted value.
-  - [x] Add configuration-behavior tests for existing REST connector YAML.
-  - [x] Add configuration-behavior tests for existing Parquet connector YAML.
-  - [x] Add configuration-behavior tests for existing DuckDB and Parquet
-    target YAML.
-  - [x] Add configuration-behavior tests for existing merge and cursor YAML.
-  - [x] Document YAML behavior only after its corresponding tests establish
-    the supported contract.
-
-- YAML configuration reference
-  - [x] Document existing connector YAML fields, defaults, accepted values, and
-    validation rules.
-  - [x] Document target, merge, and cursor YAML fields, defaults, accepted
-    values, and validation rules.
-
-- First project experience
-  - [x] Define and document a recommended project structure.
-  - [x] Document how multiple pipeline configurations should be organized.
-  - [x] Add a complete example project containing source, target, merge, and
-        cursor configuration.
-  - [x] Document how to create and run a first project.
-  - [x] Document how to add and run multiple configurations.
-
-- Task-oriented guides
-  - [x] Add a configuration example for a first successful Parquet load.
-  - [x] Add an append merge configuration example.
-  - [x] Add an upsert merge configuration example.
-  - [x] Add an SCD2 merge configuration example with static Parquet snapshots.
-
-- Actionable user experience
-  - [x] Document common YAML validation failures, their causes, and their
-    resolutions.
-  - [x] Document how to run YAML configurations from Python, including results
-    and failures.
-  - [x] Add a concise onboarding path that links a first successful load to
-    reference and troubleshooting material.
-
-- Behavior-first configuration workflow
-  - [ ] Document in `CONTRIBUTING.md` that supported YAML behavior requires
-    configuration-behavior tests before user-facing documentation is updated.
-  - [ ] Document the same configuration-contract workflow in the README and
-    configuration-reference authoring guidance.
-  - [ ] Add a CI check that validates published YAML examples against the
-    supported configuration contract.
-
-- Compatibility communication
-  - [ ] Explain to users how the existing `0.x` compatibility policy in
-    `RELEASING.md` applies to documented YAML behavior and Python APIs,
-    including breaking-change and migration guidance.
+- Completed: established the tested YAML contract and reference; added project
+  setup guidance, task-oriented examples, Python usage and troubleshooting
+  guidance; documented compatibility expectations and validated published
+  examples in CI.
 
 - [ ] Release 0.2.0 with the existing configuration contract and user
   documentation.
 
-## 0.3.0: Production-pilot capabilities and validation
+## 0.3.0: Architecture and REST connector refactor
 
-Define the pilot and its safety constraints before building the capabilities
-below. Open decisions are not settled by this checklist: document the chosen
-scope, assumptions, and trade-offs, then implement and test what the pilot
-requires. Keep the Arrow boundary and the existing orchestration boundary.
+Define the shared design and use an end-to-end REST refactor to test it. Design
+for the breadth of REST API needs without committing to implement every feature
+or adopting another framework's runtime model. Keep the Arrow and orchestration
+boundaries.
 
-- Pilot scope and acceptance
-  - [ ] Choose representative sources, destinations, merge strategies, data
-    volumes, and operational environment for the pilot.
-  - [ ] Define acceptance thresholds and a reconciliation method that can
-    detect missing, duplicate, and incorrect records.
-  - [ ] Decide whether the pilot must handle schema changes, deletions,
-    late-arriving records, and multiple versions per key; document exclusions
-    and require representative tests for included behavior.
-  - [ ] Confirm which planned CSV and OAuth capabilities are needed for the
-    selected pilot and record their priority against its other prerequisites.
+- Shared design and configuration
+  - [ ] Define component responsibilities and shared contracts; separate
+    configuration parsing and validation from execution without adding a
+    pipeline runtime abstraction. Preserve the documented configuration
+    contract and choose the simplest suitable validation approach, including
+    whether Pydantic's validation benefits justify its dependency and coercion.
+  - [ ] Specify the explicit cursor and watermark contract, including merge
+    interactions, source assumptions (ordering, ties, boundaries, and late
+    arrivals), unsupported cases, and recovery behavior.
+  - [ ] Define the REST response-shaping boundary and how it differs from
+    general transformations planned for 0.4.0.
 
-- Incremental correctness
-  - [ ] Define and document the explicit cursor contract: incremental loading
-    is opt-in; cursor behavior is selected or governed by documented defaults,
-    not inferred. Clearly reject unsupported combinations and distinguish
-    validated configuration from source guarantees the user must establish.
-  - [ ] Define the source assumptions for destination-derived high
-    watermarks, including ordering, uniqueness or ties, inclusive versus
-    exclusive boundaries, late arrivals, and source changes during offset
-    pagination.
-  - [ ] Decide and document the pilot's behavior when those assumptions do not
-    hold, including any unsupported cases, safeguards, or recovery process.
-  - [ ] Verify and document how each pilot merge strategy affects the
-    persisted watermark, including SCD2's unchanged rows and possible replay.
-  - [ ] Test incremental loads against the chosen boundary, replay,
-    late-arrival, pagination, and reconciliation expectations.
+- REST design and implementation
+  - [ ] Inventory REST API capabilities, using
+    [dlt's REST configuration](https://dlthub.com/docs/dlt-ecosystem/verified-sources/rest_api/basic#source-configuration)
+    as a reference. Classify each as supported, accommodated but deferred, or
+    out of scope; choose representative APIs and document the selected scope.
+  - [ ] Refactor the REST connector around the shared design. Implement the
+    selected capabilities, reject unsupported configurations, and keep
+    deferred capabilities in the backlog. Define safe pagination and
+    credential-handling behavior.
 
-- Write isolation and recovery
-  - [ ] Decide whether concurrent writers to one destination are unsupported,
-    serialized externally, or controlled by the library; document and test the
-    chosen pilot policy for each relevant target.
-  - [ ] Define retry and recovery expectations for each pilot merge strategy,
-    including failures during a load and retries after an uncertain outcome.
-  - [ ] Test the chosen failure, retry, and concurrent-write scenarios; do not
-    treat atomic file replacement or an individual transaction as a complete
-    concurrency guarantee.
+- Compatibility, testing, and documentation
+  - [ ] Preserve documented YAML and Python behavior or document breaking
+    changes and migration guidance.
+  - [ ] Test selected REST behavior, cursor boundaries and replay, diagnostics
+    for secret exposure, representative connector-target-merge combinations,
+    and failure and retry paths using controlled data.
+  - [ ] Document supported behavior, assumptions, limitations, and tested
+    examples.
 
-- Pilot workload and observability contract
-  - [ ] Set pilot limits and targets for data size, page size, throughput,
-    duration, memory, and temporary disk usage.
-  - [ ] Measure representative pilot paths against those targets, including
-    REST response decoding, Parquet rewrites, and SCD2 materialization where
-    applicable; document constraints and any required remediation.
-  - [ ] Define pilot load-result, log, metric, and failure-field semantics,
-    including what row counts mean for each merge strategy and how unchanged
-    SCD2 rows are reported. Decide which fields are available and which are
-    deferred.
+- Release criteria
+  - [ ] Release 0.3.0 when the design, selected REST capabilities,
+    compatibility guidance, documentation, and non-production validation are
+    complete.
+
+## 0.4.0: Declarative transformations
+
+Define and implement general ingestion transformations using Polars internally
+and Arrow streams at the public boundary. Keep complex business logic,
+analytical modeling, aggregation, and cross-dataset joins out of scope.
+
+- [ ] Define supported declarative selection, renaming, casting, derivation,
+  and filtering, including ordering, nulls, errors, and streaming or
+  materialization limits. Keep REST response shaping distinct from general
+  transformations; any escape hatch must be Polars-specific.
+- [ ] Define the transformation configuration and schema contract, including
+  interactions with cursors, merge keys, tracked fields, and SCD2 fields.
+- [ ] Implement transformations with Polars internally and Arrow streams at
+  the boundary; preserve behavior when transformations are not configured.
+- [ ] Test supported operations and representative cursor and merge
+  interactions, then document execution order and limitations.
+
+- Release criteria
+  - [ ] Release 0.4.0 when design, implementation, tests, and documentation are
+    complete.
+
+## Unscheduled capability backlog
+
+Prioritize these separately from 0.3.0 and 0.4.0. The REST inventory may select
+some of them for 0.3.0; retain the rest until scheduled.
+
+- Additional REST capabilities
+  - [ ] Add cursor and next-link pagination, rate limits, API-key
+    authentication, and Basic authentication if not selected for 0.3.0.
   - [ ] Define and test secret redaction for diagnostic output, including
     OAuth credentials and tokens.
 
@@ -144,6 +116,9 @@ requires. Keep the Arrow boundary and the existing orchestration boundary.
     client-credentials authentication.
 
 - Operational visibility without orchestration
+  - [ ] Define load-result, log, metric, and failure-field semantics, including
+    what row counts mean for each merge strategy and how unchanged SCD2 rows
+    are reported. Decide which fields are available and which are deferred.
   - [ ] Emit structured logs for troubleshooting.
   - [ ] Emit metrics for load monitoring.
   - [ ] Emit load statistics for troubleshooting.
@@ -152,65 +127,45 @@ requires. Keep the Arrow boundary and the existing orchestration boundary.
   - Scheduling, orchestration, lineage, auditing, and governance remain the
     responsibility of dedicated external systems and destination metadata.
 
-- Production-pilot validation
-  - [ ] Confirm the pilot prerequisites, constraints, and acceptance criteria
-    above are met before loading production data.
-  - [ ] Run a controlled production pilot against representative workloads.
-  - [ ] Reconcile the results and exercise the agreed failure and recovery
-    scenarios against the acceptance criteria.
-  - [ ] Incorporate production-pilot findings into the release criteria.
+## Production-pilot stage
 
-- [ ] Release 0.3.0 after successful production-pilot validation.
+Plan this stage independently of a release version. Define the pilot and its
+safety constraints before loading production data. Open decisions are not
+settled by this checklist: document the chosen scope, assumptions, and
+trade-offs, then implement and test what the pilot requires.
+
+- [ ] Select representative workloads and destinations, define measurable
+  acceptance and reconciliation criteria, and decide which edge cases are in
+  scope (such as schema changes, deletions, late arrivals, and multiple
+  versions per key). Prioritize any required CSV or OAuth capabilities.
+- [ ] Validate incremental correctness, replay, failure recovery, and the
+  concurrency policy for relevant targets before production use.
+- [ ] Set workload and resource limits; measure representative paths and
+  confirm that operational results and diagnostics meet pilot needs.
+- [ ] Once prerequisites and criteria are met, run a controlled pilot,
+  reconcile results, exercise agreed recovery scenarios, and feed findings
+  into later release criteria.
 
 ## Post-pilot reliability and stable-release readiness
 
-This is the highest-priority roadmap after the current configuration-contract
-and production-pilot roadmaps. Complete it before expanding the supported
-capability surface.
+This is the highest-priority roadmap after the production-pilot stage. Complete
+it before expanding the capability surface beyond the 0.4.0 scope.
 
-- Public API and compatibility discipline
-  - [ ] Define the supported public API surface and compatibility guarantees
-        for the first stable release.
-  - [ ] Define a deprecation policy and migration guidance for public
-        configuration and Python APIs.
-  - [ ] Add release-note guidance for behavior changes and compatibility
-        impacts.
-
-- Operational diagnostics
-  - [ ] Ensure failures identify the relevant configuration field and
-        component where practical.
-  - [ ] Refine the pilot's structured load-result and failure fields into a
-        stable contract for external logging and monitoring.
-  - [ ] Document diagnosis for common connector, target, merge, and cursor
-        failures.
-
-- CI and release confidence
-  - [ ] Run every published example configuration in CI.
-  - [ ] Establish a coverage baseline and add a coverage-regression policy.
-  - [ ] Test the built wheel in a clean environment with a minimal
-        end-to-end ingestion smoke test.
-  - [ ] Verify supported Python versions against the packaged artifact, not
-        only the source checkout.
-
-- Performance and reliability evidence
-  - [ ] Expand the pilot datasets and workload measurements into representative
-        benchmarks for supported connector-target paths.
-  - [ ] Measure and document baseline throughput and memory behavior for those
-        paths.
-  - [ ] Add regression checks only where benchmarks prove stable and useful.
-
-- Stable-release readiness
-  - [ ] Define first-stable-release acceptance criteria based on pilot
-        results, documentation completeness, compatibility guarantees, and
-        operational evidence.
-  - [ ] Release a beta only after the acceptance criteria are met.
+- [ ] Define the stable public API, compatibility guarantees, deprecation
+  policy, and migration guidance.
+- [ ] Stabilize operational diagnostics and document common failure
+  investigation.
+- [ ] Strengthen CI and packaging confidence: validate published examples,
+  track coverage, test the built wheel in a clean environment, and verify
+  supported Python versions against the artifact.
+- [ ] Establish representative performance and reliability baselines, adding
+  regression checks only where measurements are stable and useful.
+- [ ] Set first-stable-release acceptance criteria from pilot results,
+  documentation, compatibility, and operational evidence; release a beta only
+  after they are met.
 
 ## Post-pilot capability backlog
 
-- [ ] Define transformation ordering and schema validation, including how
-  cursor and merge fields interact with selection, renaming, casting,
-  derivation, and filtering. Implement declarative transformations with Polars
-  internally while preserving Arrow streams at the public boundary.
 - [ ] Evaluate advanced cursor correctness: timestamp and tuple watermarks,
   tie-breakers, and lookback policies.
 - [ ] Before implementing opaque cursors, define supported user-provisioned
@@ -218,8 +173,6 @@ capability surface.
   checkpoint updates coordinate with successful writes, failures, retries, and
   replay. Preserve the design plan's visibility and abstraction boundaries.
 - [ ] Add additional source connectors: JSON Lines and ADBC.
-- [ ] Add additional HTTP capabilities: cursor and next-link pagination, rate
-  limits, API-key authentication, and Basic authentication.
 - [ ] Evaluate and add destination support: ADBC targets, Iceberg and Delta,
   and Parquet dataset-directory mode.
 - [ ] Document, test, and publish task-oriented guides for each capability
