@@ -12,8 +12,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from ..core import MergeConfiguration, MergeStrategy
 from ..cursor import Cursor
+from .merge import MergeConfiguration, MergeStrategy
 from ._scd2 import apply_scd2, scd2_configuration
 from ._upsert import key_match_condition, validate_incoming_keys, validate_key_fields
 

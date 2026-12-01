@@ -64,11 +64,12 @@ an internet connection. If the configuration fails, see
 
 After your first load, [create your own project](./docs/project-structure.md)
 and use the [configuration reference](./docs/configuration-reference.md) to
-choose its source, target, and merge settings.
+choose its source and configure its target behavior.
 
 ## Configure a pipeline
 
-Each pipeline file has a source connector, a merge strategy, and a target:
+Each pipeline file has a source connector and a target. The target's `merge`
+setting controls how it incorporates incoming records:
 
 ```yaml
 connector:
@@ -78,10 +79,10 @@ connector:
   schema:
     id: int64
     title: string
-merge: replace
 target:
   type: parquet
   path: ./output/products.parquet
+  merge: replace
 ```
 
 For a complete runnable REST-to-Parquet example, see
@@ -138,7 +139,7 @@ establish a separate stability guarantee.
 Within a stable `0.MINOR` release line, patch releases preserve documented
 behavior, including documented YAML and Python behavior, except when a security
 fix requires a change. A new `0.MINOR.0` release may introduce incompatible
-changes. 
+changes.
 
 Before upgrading, review [CHANGELOG.md](./CHANGELOG.md) for release notes,
 breaking changes, migration guidance, and known limitations. Update affected

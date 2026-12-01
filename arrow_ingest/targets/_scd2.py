@@ -7,7 +7,7 @@ from collections.abc import Sequence
 import duckdb
 import pyarrow as pa
 
-from ..core import MergeConfiguration, SCD2Configuration
+from .merge import MergeConfiguration, SCD2Configuration
 from ._duckdb_relations import row_count as duckdb_row_count
 from ._duckdb_relations import table_exists, table_schema
 from ._upsert import key_match_condition, quoted_identifier, validate_incoming_keys

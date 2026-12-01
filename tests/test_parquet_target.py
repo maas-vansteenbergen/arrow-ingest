@@ -4,9 +4,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from arrow_ingest.core import MergeConfiguration, MergeStrategy, SCD2Configuration
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.targets import ParquetTarget
+from arrow_ingest.targets.merge import MergeConfiguration, MergeStrategy, SCD2Configuration
 
 
 @pytest.mark.parametrize("config", [{}, {"path": None}, {"path": ""}])

@@ -6,12 +6,11 @@ see the [REST-to-Parquet pipeline](../examples/rest-to-parquet/pipeline.yaml).
 
 ## Pipeline structure
 
-Each pipeline has a `connector`, `merge`, and `target`:
+Each pipeline has a `connector` and a `target`.
 
 ```yaml
 connector:
   # Read records from a source.
-merge: replace
 target:
   # Write records to a destination.
 ```
@@ -198,12 +197,14 @@ Parquet sources don't support `connector.cursor`.
 target:
   type: parquet
   path: ./output/products.parquet
+  merge: replace
 ```
 
 | Field | Required | Description |
 |---|---:|---|
 | `target.type` | Yes | Set to `parquet`. |
 | `target.path` | Yes | A non-empty local output path, including the output filename. |
+| `target.merge` | Yes | The strategy and settings for incorporating incoming records. |
 
 The target writes to a temporary file and replaces the destination after the
 write succeeds. Append rewrites the existing file along with the incoming
@@ -216,6 +217,7 @@ target:
   type: duckdb
   path: ./output/warehouse.duckdb
   table: products
+  merge: replace
 ```
 
 | Field | Required | Description |
@@ -223,6 +225,7 @@ target:
 | `target.type` | Yes | Set to `duckdb`. |
 | `target.path` | Yes | A non-empty database path. You can use `:memory:`. |
 | `target.table` | Yes | An unqualified identifier matching `[A-Za-z_][A-Za-z0-9_]*`. |
+| `target.merge` | Yes | The strategy and settings for incorporating incoming records. |
 
 DuckDB upsert and SCD2 updates use transactions.
 
@@ -236,7 +239,10 @@ destination field is `int64`.
 Use `replace` to overwrite the destination:
 
 ```yaml
-merge: replace
+target:
+  type: parquet
+  path: ./output/products.parquet
+  merge: replace
 ```
 
 ### Append
@@ -244,7 +250,10 @@ merge: replace
 Use `append` to add incoming rows:
 
 ```yaml
-merge: append
+target:
+  type: parquet
+  path: ./output/products.parquet
+  merge: append
 ```
 
 ### Upsert
@@ -252,9 +261,12 @@ merge: append
 Use `upsert` to replace destination rows with matching keys:
 
 ```yaml
-merge:
-  strategy: upsert
-  keys: [id]
+target:
+  type: parquet
+  path: ./output/products.parquet
+  merge:
+    strategy: upsert
+    keys: [id]
 ```
 
 `keys` must be a non-empty list of unique field names. Incoming key values must
@@ -268,28 +280,31 @@ synchronize deletions or evolve the destination schema.
 Use `scd2` to retain a history of changes:
 
 ```yaml
-merge:
-  strategy: scd2
-  keys: [id]
-  tracked_fields: [title, price]
-  effective_at: version
-  valid_from: valid_from
-  valid_to: valid_to
-  is_current: is_current
+target:
+  type: parquet
+  path: ./output/products-history.parquet
+  merge:
+    strategy: scd2
+    keys: [id]
+    tracked_fields: [title, price]
+    effective_at: version
+    valid_from: valid_from
+    valid_to: valid_to
+    is_current: is_current
 ```
 
 | Field | Required | Description |
 |---|---:|---|
-| `merge.strategy` | Yes | Set to `scd2`. |
-| `merge.keys` | Yes | A non-empty list of unique field names. |
-| `merge.tracked_fields` | Yes | A non-empty list of unique field names that don't overlap `keys`. |
-| `merge.effective_at` | Yes | An `int64` source field that orders versions. |
-| `merge.valid_from` | Yes | The output field that stores the version start. |
-| `merge.valid_to` | Yes | The output field that stores the version end. |
-| `merge.is_current` | Yes | The output field that identifies the current row. |
+| `target.merge.strategy` | Yes | Set to `scd2`. |
+| `target.merge.keys` | Yes | A non-empty list of unique field names. |
+| `target.merge.tracked_fields` | Yes | A non-empty list of unique field names that don't overlap `keys`. |
+| `target.merge.effective_at` | Yes | An `int64` source field that orders versions. |
+| `target.merge.valid_from` | Yes | The output field that stores the version start. |
+| `target.merge.valid_to` | Yes | The output field that stores the version end. |
+| `target.merge.is_current` | Yes | The output field that identifies the current row. |
 
 `effective_at`, `valid_from`, `valid_to`, and `is_current` must be distinct,
-non-empty field names. The scalar merge form supports only `replace` and
+non-empty field names. The scalar `target.merge` form supports only `replace` and
 `append`; use the mapping form for `upsert` and `scd2`.
 
 Incoming key values must be non-null and unique within a load, so a load can't
@@ -320,17 +335,18 @@ and URL with values for your source and destination.
 ### Invalid YAML or pipeline structure
 
 An unclosed sequence such as `connector: [` isn't valid YAML. A pipeline also
-needs `connector`, `merge`, and `target` fields; `connector` and `target` must
-be mappings. Check the indentation and provide the required fields:
+needs `connector` and `target` fields; `connector` and `target` must be
+mappings, and `target.merge` is required. Check the indentation and provide
+the required fields:
 
 ```yaml
 connector:
   type: parquet
   path: ./input/products.parquet
-merge: replace
 target:
   type: parquet
   path: ./output/products.parquet
+  merge: replace
 ```
 
 ### Unsupported connector type
@@ -339,23 +355,23 @@ The connector type `csv` isn't supported. For a Parquet source, use
 `type: parquet` and provide its path, as shown in the
 [pipeline structure example](#invalid-yaml-or-pipeline-structure).
 
-Check the connector, target, and merge sections above for supported values.
+Check the connector and target sections above for supported values.
 
 ### Missing upsert keys
 
-`merge: upsert` doesn't specify the keys needed to match rows. Use a mapping
-with a non-empty `keys` list, and choose a field present in the source:
+`target.merge: upsert` doesn't specify the keys needed to match rows. Use a
+mapping with a non-empty `keys` list, and choose a field present in the source:
 
 ```yaml
 connector:
   type: parquet
   path: ./input/products.parquet
-merge:
-  strategy: upsert
-  keys: [id]
 target:
   type: parquet
   path: ./output/products.parquet
+  merge:
+    strategy: upsert
+    keys: [id]
 ```
 
 SCD2 also requires a mapping with its own settings; see
@@ -378,10 +394,10 @@ connector:
     type: high_watermark
     field: id
     request_param: after_id
-merge: append
 target:
   type: parquet
   path: ./output/products.parquet
+  merge: append
 ```
 
 Make sure the API's cursor behavior is compatible with your load. See

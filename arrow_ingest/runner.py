@@ -13,9 +13,10 @@ import yaml
 
 from .connectors import ParquetConnector, RestConnector
 from .connectors.cursor import CursorConnector
-from .core import Connector, MergeStrategy, Target, parse_merge_configuration
+from .core import Connector, Target
 from .targets import DuckDBTarget, ParquetTarget
 from .targets.cursor import CursorTarget
+from .targets.merge import MergeStrategy, parse_merge_configuration
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,11 @@ def run_pipeline(config_path: str | Path) -> LoadResult:
     configuration = _resolve_local_paths(configuration, path.parent)
     connector_configuration = _required_mapping(configuration, "connector")
     target_configuration = _required_mapping(configuration, "target")
-    merge = parse_merge_configuration(_required_value(configuration, "merge"))
+    try:
+        merge_configuration = target_configuration["merge"]
+    except KeyError as error:
+        raise ValueError("target.merge must be defined.") from error
+    merge = parse_merge_configuration(merge_configuration)
 
     connector = _connector_from_config(connector_configuration)
     destination = _target_from_config(target_configuration)
