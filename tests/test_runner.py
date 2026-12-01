@@ -9,7 +9,6 @@ import pyarrow.parquet as pq
 import pytest
 
 from arrow_ingest.connectors import ParquetConnector, RestConnector, rest
-from arrow_ingest.core import MergeConfiguration, MergeStrategy
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.runner import (
     _connector_from_config,
@@ -17,6 +16,7 @@ from arrow_ingest.runner import (
     _target_from_config,
 )
 from arrow_ingest.targets import DuckDBTarget, ParquetTarget
+from arrow_ingest.targets.merge import MergeConfiguration, MergeStrategy
 
 
 @pytest.fixture
@@ -140,10 +140,10 @@ def test_runs_pipeline_with_paths_relative_to_configuration(tmp_path) -> None:
 connector:
   type: parquet
   path: ../data/products.parquet
-merge: replace
 target:
   type: parquet
   path: ../output/products.parquet
+  merge: replace
 """.lstrip(),
         encoding="utf-8",
     )
@@ -189,10 +189,10 @@ connector:
   request:
     timeout_seconds: 1
     response_backoff_field: delay
-merge: append
 target:
   type: parquet
   path: output.parquet
+  merge: append
 """.lstrip(),
         encoding="utf-8",
     )
@@ -216,3 +216,24 @@ target:
     assert delays == [2]
     assert result.rows_written == 1
     assert pq.read_table(tmp_path / "output.parquet").to_pylist() == [{"id": 1}]
+
+
+def test_requires_merge_configuration_on_target(tmp_path) -> None:
+    configuration = tmp_path / "pipeline.yaml"
+    configuration.write_text(
+        """
+connector:
+  type: parquet
+  path: input.parquet
+merge: replace
+target:
+  type: parquet
+  path: output.parquet
+""".lstrip(),
+        encoding="utf-8",
+    )
+
+    from arrow_ingest import run_pipeline
+
+    with pytest.raises(ValueError, match="target.merge must be defined."):
+        run_pipeline(configuration)

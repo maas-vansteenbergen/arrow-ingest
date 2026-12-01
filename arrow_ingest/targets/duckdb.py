@@ -10,7 +10,6 @@ from typing import Any
 import duckdb
 import pyarrow as pa
 
-from ..core import MergeConfiguration, MergeStrategy
 from ..cursor import Cursor
 from ._duckdb_relations import row_count as duckdb_row_count
 from ._duckdb_relations import table_exists, table_schema
@@ -21,6 +20,7 @@ from ._upsert import (
     validate_incoming_keys,
     validate_key_fields,
 )
+from .merge import MergeConfiguration, MergeStrategy
 
 
 class DuckDBTarget:

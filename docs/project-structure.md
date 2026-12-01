@@ -40,10 +40,10 @@ connector:
   schema:
     id: int64
     title: string
-merge: replace
 target:
   type: parquet
   path: ../output/products.parquet
+  merge: replace
 ```
 
 Run the configuration:

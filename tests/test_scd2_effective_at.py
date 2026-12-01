@@ -7,8 +7,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from arrow_ingest.core import MergeConfiguration, MergeStrategy, SCD2Configuration, Target
+from arrow_ingest.core import Target
 from arrow_ingest.targets import DuckDBTarget, ParquetTarget
+from arrow_ingest.targets.merge import MergeConfiguration, MergeStrategy, SCD2Configuration
 
 SCHEMA = pa.schema(
     [

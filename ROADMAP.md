@@ -21,7 +21,7 @@ boundaries.
   - [x] Align module boundaries with the framework architecture. Move cursor
     contracts and behavior into connector-specific capability modules and
     remove them from framework contract modules.
- - [ ] Align merge types and configuration with target-specific merge
+ - [x] Align merge types and configuration with target-specific merge
        capabilities. Move MergeStrategy, MergeConfiguration, and SCD2-related
        types into dedicated merge modules and remove them from framework
        contract modules.

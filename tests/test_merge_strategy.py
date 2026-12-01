@@ -1,14 +1,36 @@
 from __future__ import annotations
 
+from typing import get_type_hints
+
 import pytest
 
-from arrow_ingest.core import (
+import arrow_ingest
+import arrow_ingest.core as core
+import arrow_ingest.targets as targets
+from arrow_ingest.targets.merge import (
     MergeConfiguration,
     MergeStrategy,
     SCD2Configuration,
     parse_merge_configuration,
     parse_merge_strategy,
 )
+
+
+def test_merge_api_is_separate_from_core_contracts() -> None:
+    assert targets.MergeConfiguration is MergeConfiguration
+    assert targets.MergeStrategy is MergeStrategy
+    assert targets.SCD2Configuration is SCD2Configuration
+    for name in ("MergeConfiguration", "MergeStrategy", "SCD2Configuration"):
+        assert not hasattr(arrow_ingest, name)
+    assert get_type_hints(core.Target.load)["merge"] is MergeConfiguration
+    for name in (
+        "MergeConfiguration",
+        "MergeStrategy",
+        "SCD2Configuration",
+        "parse_merge_configuration",
+        "parse_merge_strategy",
+    ):
+        assert not hasattr(core, name)
 
 
 @pytest.mark.parametrize("strategy", [MergeStrategy.REPLACE, MergeStrategy.APPEND])

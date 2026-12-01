@@ -21,11 +21,10 @@ connector:
     timeout_seconds: 30
     response_backoff_field: backoff
 
-merge:
-  strategy: upsert
-  keys: [question_id]
-
 target:
   type: duckdb
   path: ../output/questions.duckdb
   table: questions
+  merge:
+    strategy: upsert
+    keys: [question_id]

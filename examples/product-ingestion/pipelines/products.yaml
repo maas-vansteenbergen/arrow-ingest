@@ -10,9 +10,8 @@ connector:
     stock: int64
   schema_policy: strict
 
-merge: replace
-
 target:
   type: duckdb
   path: ../output/products.duckdb
   table: products
+  merge: replace
