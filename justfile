@@ -12,6 +12,9 @@ test:
 lint:
     uv run ruff check .
 
+lintfix:
+    uv run ruff check . --fix
+
 format-check:
     uv run ruff format --check .
 
