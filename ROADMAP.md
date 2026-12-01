@@ -27,6 +27,26 @@ for the breadth of REST API needs without committing to implement every feature
 or adopting another framework's runtime model. Keep the Arrow and orchestration
 boundaries.
 
+ - Architecture and shared contracts
+ - [ ] Formalize the framework architecture, including runtime concepts,
+       behavioral capabilities, and component design documents.
+ - [ ] Align module boundaries with the framework architecture. Move cursor
+       contracts and behavior into connector-specific capability modules and
+       remove them from framework contract modules.
+ - [ ] Align merge types and configuration with target-specific merge
+       capabilities. Move MergeStrategy, MergeConfiguration, and SCD2-related
+       types into dedicated merge modules and remove them from framework
+       contract modules.
+ - [ ] Add a transformation protocol to the framework contracts and define
+       the transformation boundary. Transformations must consume and emit
+       Arrow streams without expanding the framework runtime model.
+ - [ ] Define component responsibilities and shared contracts; separate
+       configuration parsing and validation from execution without adding a
+       pipeline runtime abstraction.
+ - [ ] Preserve the documented configuration contract and choose the simplest
+       suitable validation approach, including whether Pydantic's validation
+       benefits justify its dependency and coercion behavior.
+       
 - Shared design and configuration
   - [ ] Define component responsibilities and shared contracts; separate
     configuration parsing and validation from execution without adding a
