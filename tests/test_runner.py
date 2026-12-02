@@ -110,9 +110,7 @@ def test_reads_from_destination_cursor_for_incremental_merges(
 def test_rejects_destination_cursor_without_incremental_merge(
     high_watermark_connector: RestConnector,
 ) -> None:
-    destination = DuckDBTarget(
-        {"path": ":memory:", "table": "items", "merge": "replace"}
-    )
+    destination = DuckDBTarget({"path": ":memory:", "table": "items", "merge": "replace"})
 
     with pytest.raises(
         ValueError,

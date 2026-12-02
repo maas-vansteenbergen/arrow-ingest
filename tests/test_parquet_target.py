@@ -85,9 +85,7 @@ def test_upserts_arrow_batches_by_key(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3], "title": ["updated", "three"]})],
     )
 
-    row_count = _target(destination, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(
-        reader
-    )
+    row_count = _target(destination, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     assert row_count == 2
     assert pq.read_table(destination).to_pylist() == [

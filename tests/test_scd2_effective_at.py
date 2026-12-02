@@ -68,9 +68,7 @@ def test_rejects_null_effective_values_without_changing_destination(
 
     versions = [None, 20] if null_key == 1 else [20, None]
     with pytest.raises(ValueError, match="Incoming SCD2 effective_at values must not be null"):
-        target.load(
-            _reader({"id": [1, 2], "title": ["updated", "new"], "version": versions})
-        )
+        target.load(_reader({"id": [1, 2], "title": ["updated", "new"], "version": versions}))
 
     if existing:
         assert _rows(kind, path) == [(1, "original", 10, 10, None, True)]

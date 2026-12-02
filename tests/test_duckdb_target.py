@@ -111,9 +111,7 @@ def test_upserts_arrow_batches_by_key(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3], "title": ["updated", "three"]})],
     )
 
-    row_count = _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(
-        reader
-    )
+    row_count = _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id, title FROM products ORDER BY id").fetchall()
@@ -158,9 +156,7 @@ def test_upserts_by_composite_key(tmp_path) -> None:
         ],
     )
 
-    _target(
-        database, MergeConfiguration(MergeStrategy.UPSERT, ("id", "version"))
-    ).load(reader)
+    _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id", "version"))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute(
