@@ -146,6 +146,15 @@ def parse_merge_configuration(value: Any) -> MergeConfiguration:
     return MergeConfiguration(strategy, keys)
 
 
+def parse_target_merge_configuration(target: Mapping[str, Any]) -> MergeConfiguration:
+    """Parse the merge configuration nested in a target configuration."""
+    try:
+        value = target["merge"]
+    except KeyError as error:
+        raise ValueError("target.merge must be defined.") from error
+    return parse_merge_configuration(value)
+
+
 def _merge_keys(value: Any) -> tuple[str, ...]:
     if value is None:
         return ()

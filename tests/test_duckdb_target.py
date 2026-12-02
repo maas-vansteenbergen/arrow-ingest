@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import duckdb
 import pyarrow as pa
 import pytest
@@ -45,10 +47,7 @@ def test_persists_multiple_arrow_batches(tmp_path) -> None:
     )
     database = tmp_path / "warehouse.duckdb"
 
-    row_count = DuckDBTarget({"path": str(database), "table": "products"}).load(
-        reader,
-        MergeConfiguration(MergeStrategy.REPLACE),
-    )
+    row_count = _target(database).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id FROM products ORDER BY id").fetchall()
@@ -65,10 +64,7 @@ def test_creates_missing_database_parent_directory(tmp_path) -> None:
     )
     database = tmp_path / "output" / "warehouse.duckdb"
 
-    DuckDBTarget({"path": str(database), "table": "products"}).load(
-        reader,
-        MergeConfiguration(MergeStrategy.REPLACE),
-    )
+    _target(database).load(reader)
 
     assert database.is_file()
 
@@ -84,10 +80,7 @@ def test_appends_arrow_batches_to_existing_table(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3]}, schema=schema)],
     )
 
-    row_count = DuckDBTarget({"path": str(database), "table": "products"}).load(
-        reader,
-        MergeConfiguration(MergeStrategy.APPEND),
-    )
+    row_count = _target(database, MergeConfiguration(MergeStrategy.APPEND)).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id FROM products ORDER BY id").fetchall()
@@ -102,7 +95,7 @@ def test_reads_high_watermark_cursor_from_existing_table(tmp_path) -> None:
         connection.execute("CREATE TABLE products (id BIGINT)")
         connection.execute("INSERT INTO products VALUES (2), (4), (3)")
 
-    cursor = DuckDBTarget({"path": str(database), "table": "products"}).read_cursor("id")
+    cursor = _target(database).read_cursor("id")
 
     assert cursor == Cursor(field="id", value=4)
 
@@ -118,10 +111,7 @@ def test_upserts_arrow_batches_by_key(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3], "title": ["updated", "three"]})],
     )
 
-    row_count = DuckDBTarget({"path": str(database), "table": "products"}).load(
-        reader,
-        MergeConfiguration(MergeStrategy.UPSERT, ("id",)),
-    )
+    row_count = _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id, title FROM products ORDER BY id").fetchall()
@@ -138,10 +128,10 @@ def test_rejects_upsert_with_null_keys(tmp_path) -> None:
     )
 
     with pytest.raises(ValueError, match="Incoming upsert keys must not be null."):
-        DuckDBTarget({"path": str(tmp_path / "warehouse.duckdb"), "table": "products"}).load(
-            reader,
+        _target(
+            tmp_path / "warehouse.duckdb",
             MergeConfiguration(MergeStrategy.UPSERT, ("id",)),
-        )
+        ).load(reader)
 
 
 def test_upserts_by_composite_key(tmp_path) -> None:
@@ -166,10 +156,7 @@ def test_upserts_by_composite_key(tmp_path) -> None:
         ],
     )
 
-    DuckDBTarget({"path": str(database), "table": "products"}).load(
-        reader,
-        MergeConfiguration(MergeStrategy.UPSERT, ("id", "version")),
-    )
+    _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id", "version"))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute(
@@ -194,10 +181,7 @@ def test_rejects_upsert_with_a_different_schema(tmp_path) -> None:
         ValueError,
         match="Cannot upsert an Arrow stream with a different schema to DuckDB output.",
     ):
-        DuckDBTarget({"path": str(database), "table": "products"}).load(
-            reader,
-            MergeConfiguration(MergeStrategy.UPSERT, ("id",)),
-        )
+        _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
 
 
 def test_rolls_back_failed_upsert(tmp_path) -> None:
@@ -212,10 +196,7 @@ def test_rolls_back_failed_upsert(tmp_path) -> None:
     )
 
     with pytest.raises(duckdb.ConstraintException):
-        DuckDBTarget({"path": str(database), "table": "products"}).load(
-            reader,
-            MergeConfiguration(MergeStrategy.UPSERT, ("id",)),
-        )
+        _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id, title FROM products").fetchall()
@@ -232,8 +213,7 @@ def test_tracks_scd2_history(tmp_path) -> None:
         ]
     )
     database = tmp_path / "warehouse.duckdb"
-    target = DuckDBTarget({"path": str(database), "table": "products"})
-    merge = _scd2_merge()
+    target = _target(database, _scd2_merge())
 
     target.load(
         pa.RecordBatchReader.from_batches(
@@ -244,8 +224,7 @@ def test_tracks_scd2_history(tmp_path) -> None:
                     schema=schema,
                 )
             ],
-        ),
-        merge,
+        )
     )
     row_count = target.load(
         pa.RecordBatchReader.from_batches(
@@ -256,8 +235,7 @@ def test_tracks_scd2_history(tmp_path) -> None:
                     schema=schema,
                 )
             ],
-        ),
-        merge,
+        )
     )
 
     with duckdb.connect(str(database)) as connection:
@@ -283,8 +261,7 @@ def test_rejects_out_of_order_scd2_versions(tmp_path) -> None:
         ]
     )
     database = tmp_path / "warehouse.duckdb"
-    target = DuckDBTarget({"path": str(database), "table": "products"})
-    merge = _scd2_merge()
+    target = _target(database, _scd2_merge())
     target.load(
         pa.RecordBatchReader.from_batches(
             schema,
@@ -294,8 +271,7 @@ def test_rejects_out_of_order_scd2_versions(tmp_path) -> None:
                     schema=schema,
                 )
             ],
-        ),
-        merge,
+        )
     )
 
     with pytest.raises(
@@ -311,8 +287,7 @@ def test_rejects_out_of_order_scd2_versions(tmp_path) -> None:
                         schema=schema,
                     )
                 ],
-            ),
-            merge,
+            )
         )
 
     with duckdb.connect(str(database)) as connection:
@@ -332,4 +307,35 @@ def _scd2_merge() -> MergeConfiguration:
             valid_to="valid_to",
             is_current="is_current",
         ),
+    )
+
+
+def _target(
+    database: str | Path,
+    merge: MergeConfiguration | None = None,
+) -> DuckDBTarget:
+    if merge is None:
+        merge = MergeConfiguration(MergeStrategy.REPLACE)
+    merge_configuration: dict[str, object] = {
+        "strategy": merge.strategy.value,
+        "keys": list(merge.keys),
+    }
+    if merge.scd2 is not None:
+        merge_configuration.update(
+            {
+                "tracked_fields": list(merge.scd2.tracked_fields),
+                "effective_at": merge.scd2.effective_at,
+                "valid_from": merge.scd2.valid_from,
+                "valid_to": merge.scd2.valid_to,
+                "is_current": merge.scd2.is_current,
+            }
+        )
+    elif merge.strategy in (MergeStrategy.REPLACE, MergeStrategy.APPEND):
+        merge_configuration = {"strategy": merge.strategy.value}
+    return DuckDBTarget(
+        {
+            "path": str(database),
+            "table": "products",
+            "merge": merge_configuration,
+        }
     )

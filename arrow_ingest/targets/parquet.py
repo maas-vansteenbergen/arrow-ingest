@@ -15,14 +15,15 @@ import pyarrow.parquet as pq
 from ..cursor import Cursor
 from ._scd2 import apply_scd2, scd2_configuration
 from ._upsert import key_match_condition, validate_incoming_keys, validate_key_fields
-from .merge import MergeConfiguration, MergeStrategy
+from .merge import MergeConfiguration, MergeStrategy, parse_target_merge_configuration
 
 
 class ParquetTarget:
     """Write an Arrow stream to a single local Parquet file.
 
     Args:
-        target: Target configuration containing the destination ``path``.
+        target: Target configuration containing the destination ``path`` and
+            ``merge`` settings.
     """
 
     def __init__(self, target: Mapping[str, Any]) -> None:
@@ -30,6 +31,7 @@ class ParquetTarget:
         if not isinstance(path, str) or not path:
             raise ValueError("target.path must be a non-empty string.")
         self._destination = Path(path)
+        self.merge = parse_target_merge_configuration(target)
 
     def read_cursor(self, field: str) -> Cursor | None:
         """Read the largest persisted integer value for a Parquet field.
@@ -61,7 +63,7 @@ class ParquetTarget:
                 value = batch_maximum
         return Cursor(field, value) if value is not None else None
 
-    def load(self, stream: pa.RecordBatchReader, merge: MergeConfiguration) -> int:
+    def load(self, stream: pa.RecordBatchReader) -> int:
         """Load an Arrow stream into the configured Parquet file.
 
         Args:
@@ -72,9 +74,10 @@ class ParquetTarget:
             The number of incoming rows written to the file.
 
         Raises:
-            ValueError: If the merge strategy, input keys, or schemas are
-                incompatible with the destination.
+            ValueError: If the configured merge strategy, input keys, or
+                schemas are incompatible with the destination.
         """
+        merge = self.merge
         self._destination.parent.mkdir(parents=True, exist_ok=True)
         if merge.strategy is MergeStrategy.REPLACE:
             return self._replace_stream(stream)

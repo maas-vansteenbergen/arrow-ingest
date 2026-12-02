@@ -25,7 +25,7 @@ boundaries.
        capabilities. Move MergeStrategy, MergeConfiguration, and SCD2-related
        types into dedicated merge modules and remove them from framework
        contract modules.
- - [ ] Add a transformation protocol to the framework contracts and define
+ - [x] Add a transformation protocol to the framework contracts and define
        the transformation boundary. Transformations must consume and emit
        Arrow streams without expanding the framework runtime model.
  - [ ] Separate yaml parsing and validation from execution without adding a

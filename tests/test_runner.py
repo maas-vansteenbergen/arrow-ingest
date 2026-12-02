@@ -49,8 +49,19 @@ def test_selects_configured_connector(config, expected_type) -> None:
 @pytest.mark.parametrize(
     ("config", "expected_type"),
     [
-        ({"type": "parquet", "path": "output.parquet"}, ParquetTarget),
-        ({"type": "duckdb", "path": "warehouse.duckdb", "table": "products"}, DuckDBTarget),
+        (
+            {"type": "parquet", "path": "output.parquet", "merge": "replace"},
+            ParquetTarget,
+        ),
+        (
+            {
+                "type": "duckdb",
+                "path": "warehouse.duckdb",
+                "table": "products",
+                "merge": "replace",
+            },
+            DuckDBTarget,
+        ),
     ],
 )
 def test_selects_configured_target(config, expected_type) -> None:
@@ -79,7 +90,9 @@ def test_reads_from_destination_cursor_for_incremental_merges(
 ) -> None:
     destination_path = tmp_path / "items.parquet"
     pq.write_table(pa.table({"id": [4]}), destination_path)
-    destination = ParquetTarget({"path": str(destination_path)})
+    destination = ParquetTarget(
+        {"path": str(destination_path), "merge": _merge_configuration(strategy)}
+    )
     received_cursors: list[Cursor | None] = []
 
     def fake_read(cursor: Cursor | None = None) -> pa.RecordBatchReader:
@@ -88,7 +101,7 @@ def test_reads_from_destination_cursor_for_incremental_merges(
 
     monkeypatch.setattr(high_watermark_connector, "read_from_cursor", fake_read)
 
-    stream = _read_connector(high_watermark_connector, destination, strategy)
+    stream = _read_connector(high_watermark_connector, destination)
 
     assert received_cursors == [Cursor(field="id", value=4)]
     assert stream.schema == pa.schema([pa.field("id", pa.int64())])
@@ -97,20 +110,22 @@ def test_reads_from_destination_cursor_for_incremental_merges(
 def test_rejects_destination_cursor_without_incremental_merge(
     high_watermark_connector: RestConnector,
 ) -> None:
-    destination = DuckDBTarget({"path": ":memory:", "table": "items"})
+    destination = DuckDBTarget({"path": ":memory:", "table": "items", "merge": "replace"})
 
     with pytest.raises(
         ValueError,
         match="A destination-derived cursor requires merge strategy 'append', 'upsert', or 'scd2'.",
     ):
-        _read_connector(high_watermark_connector, destination, MergeStrategy.REPLACE)
+        _read_connector(high_watermark_connector, destination)
 
 
 def test_rejects_target_without_cursor_capability(
     high_watermark_connector: RestConnector,
 ) -> None:
     class TargetWithoutCursor:
-        def load(self, stream: pa.RecordBatchReader, merge: MergeConfiguration) -> int:
+        merge = MergeConfiguration(MergeStrategy.APPEND)
+
+        def load(self, stream: pa.RecordBatchReader) -> int:
             return 0
 
     with pytest.raises(
@@ -120,7 +135,6 @@ def test_rejects_target_without_cursor_capability(
         _read_connector(
             high_watermark_connector,
             TargetWithoutCursor(),
-            MergeStrategy.APPEND,
         )
 
 
@@ -170,6 +184,22 @@ def test_rejects_malformed_yaml_configuration(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="Pipeline configuration is not valid YAML."):
         run_pipeline(configuration)
+
+
+def _merge_configuration(strategy: MergeStrategy) -> str | dict[str, object]:
+    if strategy is MergeStrategy.REPLACE or strategy is MergeStrategy.APPEND:
+        return strategy.value
+    if strategy is MergeStrategy.UPSERT:
+        return {"strategy": strategy.value, "keys": ["id"]}
+    return {
+        "strategy": strategy.value,
+        "keys": ["id"],
+        "tracked_fields": ["title"],
+        "effective_at": "version",
+        "valid_from": "valid_from",
+        "valid_to": "valid_to",
+        "is_current": "is_current",
+    }
 
 
 def test_runs_rest_yaml_with_compression_and_response_backoff(

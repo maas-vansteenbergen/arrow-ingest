@@ -22,7 +22,8 @@ def test_merge_api_is_separate_from_core_contracts() -> None:
     assert targets.SCD2Configuration is SCD2Configuration
     for name in ("MergeConfiguration", "MergeStrategy", "SCD2Configuration"):
         assert not hasattr(arrow_ingest, name)
-    assert get_type_hints(core.Target.load)["merge"] is MergeConfiguration
+    assert get_type_hints(core.Target.merge.fget)["return"] is MergeConfiguration
+    assert "merge" not in get_type_hints(core.Target.load)
     for name in (
         "MergeConfiguration",
         "MergeStrategy",
