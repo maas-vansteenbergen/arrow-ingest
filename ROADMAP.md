@@ -40,7 +40,7 @@ boundaries.
   - Connector packages
     - [x] Move the Parquet connector into a package with `connector.py`,
       preserving public imports and behavior.
-    - [ ] Move the REST connector into a package with `connector.py`,
+    - [x] Move the REST connector into a package with `connector.py`,
       preserving public imports and behavior.
     - [x] Add Pydantic as a configuration-validation dependency.
     - [x] Add a Parquet connector `config.py` with a Pydantic model; replace
@@ -48,14 +48,14 @@ boundaries.
     - [x] Make Parquet read batch size configurable through its configuration
       model, retaining and documenting the existing default and validating
       overrides. Do not use exported runtime constants as configuration.
-    - [ ] Add a REST connector `config.py` with Pydantic models; replace its
+    - [x] Add a REST connector `config.py` with Pydantic models; replace its
       configuration validation without redesigning REST behavior.
   - Shared target merge package
     - [ ] Convert `targets/merge.py` into `targets/shared/merge/`, preserving existing
       public imports through `__init__.py` and keeping behavior unchanged.
-    - [ ] Move `targets/_upsert.py` to `targets/merge/upsert.py` and update
+    - [ ] Move `targets/_upsert.py` to `targets/shared/merge/upsert.py` and update
       internal imports without changing behavior.
-    - [ ] Move `targets/_scd2.py` to `targets/merge/scd2.py` and update internal
+    - [ ] Move `targets/_scd2.py` to `targets/shared/merge/scd2.py` and update internal
       imports without changing behavior. Keep backend-specific helpers outside
       the merge package unless they belong to merge behavior.
     - [ ]Use unprefixed filenames for these cohesive merge modules; document that

@@ -64,10 +64,7 @@ needed to meet this contract.
 
 ## Error message writing style
 
-Follow the [Microsoft Writing Style Guide](https://learn.microsoft.com/style-guide/welcome/)
-and the general writing principles in Microsoft's
-[error message guidance](https://learn.microsoft.com/windows/win32/uxguide/mess-error),
-adapted to CLI and Python interfaces.
+Follow the [Microsoft Writing Style Guide](https://learn.microsoft.com/style-guide/welcome/).
 
 - State the problem, then give a specific corrective action when known.
   Avoid vague messages such as "Invalid configuration."
