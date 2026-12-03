@@ -28,8 +28,72 @@ boundaries.
  - [x] Add a transformation protocol to the framework contracts and define
        the transformation boundary. Transformations must consume and emit
        Arrow streams without expanding the framework runtime model.
- - [ ] Separate yaml parsing and validation from execution without adding a
-       pipeline runtime abstraction.
+
+- Configuration parsing and validation
+  - Separate YAML parsing and validation from execution without adding a
+    pipeline runtime abstraction. Complete one checkbox per small change,
+    preserving behavior except for the explicit entry-point change below and
+    running affected tests before continuing. Add focused tests and update
+    related documentation with each behavior change.
+  - [ ] Define compatibility expectations for defaults, coercion, unknown
+    fields, and validation errors before replacing existing validation.
+  - Connector packages
+    - [ ] Move the Parquet connector into a package with `connector.py`,
+      preserving public imports and behavior.
+    - [ ] Move the REST connector into a package with `connector.py`,
+      preserving public imports and behavior.
+    - [ ] Add Pydantic and a Parquet connector `config.py`; replace only its
+      configuration validation, keeping data-dependent checks at runtime.
+    - [ ] Add a REST connector `config.py` with Pydantic models; replace its
+      configuration validation without redesigning REST behavior.
+  - Shared target merge package
+    - [ ] Convert `targets/merge.py` into `targets/shared/merge/`, preserving existing
+      public imports through `__init__.py` and keeping behavior unchanged.
+    - [ ] Move `targets/_upsert.py` to `targets/merge/upsert.py` and update
+      internal imports without changing behavior.
+    - [ ] Move `targets/_scd2.py` to `targets/merge/scd2.py` and update internal
+      imports without changing behavior. Keep backend-specific helpers outside
+      the merge package unless they belong to merge behavior.
+    - [ ]Use unprefixed filenames for these cohesive merge modules; document that
+      only explicitly exported symbols form the supported public API. Do not
+      rename unrelated private helpers or add a strategy class hierarchy.
+    - [ ] Move shared merge configuration into `targets/merge/config.py` and
+      replace its validation with Pydantic before either target composes these
+      models. Preserve accepted YAML forms and retain data-dependent runtime
+      checks.
+  - Target packages
+    - [ ] Move the Parquet target into a package with `target.py`, preserving
+      public imports and behavior.
+    - [ ] Move the DuckDB target into a package with `target.py`, preserving
+      public imports and behavior.
+    - [ ] Add a Parquet target `config.py` with Pydantic models; reuse shared
+      merge configuration and retain data-dependent runtime checks.
+    - [ ] Add a DuckDB target `config.py` with Pydantic models; reuse shared
+      merge configuration and retain data-dependent runtime checks.
+  - Pipeline composition and runner
+    - [ ] Make YAML the sole supported ingestion entry point, including Python
+      calls that supply a YAML path. Route all configuration through Pydantic
+      before component construction; pass validated models internally rather
+      than supporting direct mapping-based component construction. Document
+      this intentional public API change and migration.
+    - [ ] Compose component-owned models in a pipeline configuration model,
+      using discriminated unions on `type`. Keep component rules local and
+      share models only where their semantics match.
+    - [ ] Validate connector-target compatibility in the composed Pydantic
+      configuration. Reject destination-derived cursors with `replace` or a
+      target without cursor support before opening sources or destinations.
+      Test both rejection cases and supported incremental merge combinations.
+    - [ ] Extract YAML loading and configuration preparation from the runner.
+      Preserve relative-path resolution and validate all configuration before
+      opening sources or modifying destinations.
+    - [ ] Remove superseded runner validation, including its merge-strategy
+      check for destination-derived cursors. Keep component construction,
+      cursor coordination, and execution explicit; verify existing valid YAML
+      configurations and supported YAML-based entry points still work.
+    - [ ] Remove `merge` from the core `Target` protocol and its dependency on
+      shared merge configuration. Keep merge settings owned by concrete
+      targets; update affected protocol tests without adding a replacement
+      merge-inspection property or capability flag.
 
 - REST design and implementation
   - [ ] Inventory REST API capabilities, using
