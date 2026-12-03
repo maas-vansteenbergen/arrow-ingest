@@ -35,7 +35,7 @@ boundaries.
     preserving behavior except for the explicit entry-point change below and
     running affected tests before continuing. Add focused tests and update
     related documentation with each behavior change.
-  - [ ] Define compatibility expectations for defaults, coercion, unknown
+  - [x] Define compatibility expectations for defaults, coercion, unknown
     fields, and validation errors before replacing existing validation.
   - Connector packages
     - [ ] Move the Parquet connector into a package with `connector.py`,
