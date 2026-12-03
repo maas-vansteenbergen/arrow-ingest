@@ -26,8 +26,11 @@ needed to meet this contract.
    - Runtime components consume validated settings, not raw YAML mappings.
 
 2. Configuration is explicit
-   - Required settings must be supplied. Configuration has no implicit
-     operational defaults.
+   - Choices that determine ingestion semantics, such as merge strategy,
+     must be explicit and have no default.
+   - Operational tuning settings, such as batch size, may have documented
+     defaults. These settings must be configurable and their values validated.
+   - Defaults apply to omitted settings, not invalid supplied values.
    - Optional settings have documented absence behavior. Omitted, null, and
      empty values are distinct; optional does not imply nullable or empty.
    - Unknown configuration fields and unsupported combinations are errors.
@@ -50,11 +53,14 @@ needed to meet this contract.
      and what must change. Field paths use YAML names, not internal classes.
    - File access, YAML syntax, configuration validation, and runtime failures
      remain distinguishable. Include line and column where reliably available.
+   - Independent field validation errors are reported together.
    - Expected configuration failures produce concise CLI errors and a nonzero
      exit status, without a traceback by default. Python callers receive an
      exception, not a success-shaped result.
    - Diagnostics never expose credentials or dump configuration values
      indiscriminately.
+   - Supplied values stay hidden. Errors for enumerated settings list the
+     supported choices instead.
 
 ## Error message writing style
 

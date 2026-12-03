@@ -38,12 +38,16 @@ boundaries.
   - [x] Define compatibility expectations for defaults, coercion, unknown
     fields, and validation errors before replacing existing validation.
   - Connector packages
-    - [ ] Move the Parquet connector into a package with `connector.py`,
+    - [x] Move the Parquet connector into a package with `connector.py`,
       preserving public imports and behavior.
     - [ ] Move the REST connector into a package with `connector.py`,
       preserving public imports and behavior.
-    - [ ] Add Pydantic and a Parquet connector `config.py`; replace only its
-      configuration validation, keeping data-dependent checks at runtime.
+    - [x] Add Pydantic as a configuration-validation dependency.
+    - [x] Add a Parquet connector `config.py` with a Pydantic model; replace
+      its configuration validation, keeping data-dependent checks at runtime.
+    - [x] Make Parquet read batch size configurable through its configuration
+      model, retaining and documenting the existing default and validating
+      overrides. Do not use exported runtime constants as configuration.
     - [ ] Add a REST connector `config.py` with Pydantic models; replace its
       configuration validation without redesigning REST behavior.
   - Shared target merge package

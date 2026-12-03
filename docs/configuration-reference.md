@@ -185,9 +185,8 @@ connector:
 | Field | Required | Description |
 |---|---:|---|
 | `connector.type` | Yes | Set to `parquet`. |
-| `connector.path` | Yes | A non-empty local file path. |
-
-Parquet sources don't support `connector.cursor`.
+| `connector.path` | Yes | A non-empty local file path string. |
+| `connector.batch_size` | No | Maximum rows per Arrow batch. A positive integer; defaults to `1000`. |
 
 ## Targets
 
@@ -323,6 +322,12 @@ deletion and tombstone synchronization. Rows absent from a load remain in the
 destination.
 
 ## Resolve configuration errors
+
+Parquet connector validation reports independent field errors together, using
+YAML paths such as `connector.path`. The CLI reports these errors with the
+configuration filename and exits with status `2`, without a traceback. Python
+callers receive a `ValueError` subclass. Supplied values stay hidden;
+enumerated settings list their supported choices instead.
 
 Configuration errors can be reported during setup or while a load runs. Source
 records, incoming schemas, and destination state are validated when they are
