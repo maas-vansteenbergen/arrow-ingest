@@ -10,7 +10,9 @@ import pytest
 
 from arrow_ingest import runner
 from arrow_ingest.configuration.errors import ConfigurationError
-from arrow_ingest.connectors import ParquetConnector, RestConnector, rest
+from arrow_ingest.connectors import ParquetConnector, RestConnector
+from arrow_ingest.connectors.rest import connector as rest
+from arrow_ingest.connectors.rest.config import RestConnectorConfig
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.runner import (
     _connector_from_config,
@@ -23,8 +25,9 @@ from arrow_ingest.targets.merge import MergeConfiguration, MergeStrategy
 
 @pytest.fixture
 def high_watermark_connector() -> RestConnector:
-    return RestConnector(
+    return RestConnector(RestConnectorConfig.model_validate(
         {
+            "type": "rest",
             "url": "https://example.test/items",
             "records_path": "items",
             "schema": {"id": "int64"},
@@ -34,7 +37,7 @@ def high_watermark_connector() -> RestConnector:
                 "request_param": "after_id",
             },
         }
-    )
+    ))
 
 
 @pytest.mark.parametrize(

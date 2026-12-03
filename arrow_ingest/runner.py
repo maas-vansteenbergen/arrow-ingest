@@ -16,6 +16,7 @@ from .configuration.errors import ConfigurationError, format_validation_error
 from .connectors import ParquetConnector, RestConnector
 from .connectors.cursor import CursorConnector
 from .connectors.parquet.config import ParquetConnectorConfig
+from .connectors.rest.config import RestConnectorConfig
 from .core import Connector, Target
 from .targets import DuckDBTarget, ParquetTarget
 from .targets.cursor import CursorTarget
@@ -123,7 +124,11 @@ def _resolve_path(configuration: dict[str, Any], base_directory: Path) -> None:
 def _connector_from_config(config: Mapping[str, Any]) -> Connector:
     connector_type = config.get("type")
     if connector_type == "rest":
-        return RestConnector(config)
+        try:
+            validated = RestConnectorConfig.model_validate(config)
+        except ValidationError as error:
+            raise ConfigurationError(format_validation_error(error, "connector")) from None
+        return RestConnector(validated)
     if connector_type == "parquet":
         try:
             validated = ParquetConnectorConfig.model_validate(config)

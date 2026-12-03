@@ -5,8 +5,7 @@
 Describe ingestion explicitly and make configuration failures actionable.
 
 Users should be able to correct configuration errors without understanding
-the implementation. Clear, safe errors at the public interface take priority
-over exposing validation internals.
+the implementation.
 
 ## Scope and authority
 
@@ -24,6 +23,14 @@ needed to meet this contract.
    - All configuration passes through Pydantic before component construction
      and execution.
    - Runtime components consume validated settings, not raw YAML mappings.
+   - Component models own component settings. Composed models validate
+     cross-component compatibility, including cursor and merge combinations.
+   - Pydantic enforces the configuration contract; Pydantic defaults,
+     coercions, and raw error formatting don't define the public experience.
+   - The public interface translates validation failures into actionable
+     diagnostics without losing relevant field context.
+   - Validation doesn't access external systems or duplicate runtime data
+     checks.
 
 2. Configuration is explicit
    - Choices that determine ingestion semantics, such as merge strategy,
@@ -40,8 +47,6 @@ needed to meet this contract.
      values such as DuckDB's `:memory:` retain their documented meaning.
 
 3. Validation precedes execution
-   - Component models validate their own settings; composed models validate
-     cross-component compatibility, including cursor and merge combinations.
    - Static configuration failures stop ingestion before source or destination
      access. Required credentials are checked before requests or destination
      changes.
@@ -57,36 +62,21 @@ needed to meet this contract.
    - Expected configuration failures produce concise CLI errors and a nonzero
      exit status, without a traceback by default. Python callers receive an
      exception, not a success-shaped result.
-   - Diagnostics never expose credentials or dump configuration values
-     indiscriminately.
-   - Supplied values stay hidden. Errors for enumerated settings list the
-     supported choices instead.
+   - Diagnostics never expose credentials or configuration values
+     indiscriminately. For enumerated settings, list the supported choices
+     instead of the supplied value.
 
 ## Error message writing style
 
 Follow the [Microsoft Writing Style Guide](https://learn.microsoft.com/style-guide/welcome/).
 
-- State the problem, then give a specific corrective action when known.
-  Avoid vague messages such as "Invalid configuration."
-- Use plain language, short sentences, and consistent YAML terminology.
-  Avoid implementation jargon, unexplained error codes, and redundant detail.
-- Use a neutral, respectful tone. Do not blame the user, joke, or add
-  unnecessary apologies, "please," exclamation marks, or all caps.
-- Name the affected field and its constraint. Suggest only fixes supported
-  by the available facts; do not guess the cause or promise recovery.
-- Use sentence case and normal punctuation. Keep field names and allowed
-  values exact, and never include secret values in examples or suggestions.
+- State the problem, then provide a specific, supported corrective action.
+- Use plain language, short sentences, consistent YAML terminology, and
+  sentence case. Avoid implementation jargon and unexplained error codes.
+- Name the affected field and constraint. Keep field names and allowed values
+  exact.
+- Use a neutral, respectful tone. Don't blame the user or include
+  unnecessary apologies, exclamation marks, or all caps.
+- Don't guess the cause, promise recovery, or include secret values.
 
 For example: `connector.request.retries: Enter an integer greater than or equal to 0.`
-
-## Validation boundary
-
-Pydantic enforces the configuration contract; its defaults, coercions, and
-raw error formatting do not define the user experience.
-
-- Configuration models belong to their components. Validation does not access
-  external systems or duplicate runtime data checks.
-- The public interface translates Pydantic failures into the diagnostics
-  defined here without suppressing failures or losing relevant field context.
-- YAML parsing and file access errors follow the same diagnostic principles,
-  even though they occur outside Pydantic.

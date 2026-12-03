@@ -12,7 +12,9 @@ from urllib.parse import parse_qs, urlsplit
 import pyarrow as pa
 import pytest
 
-from arrow_ingest.connectors import RestConnector, rest
+from arrow_ingest.connectors import RestConnector
+from arrow_ingest.connectors.rest import connector as rest
+from arrow_ingest.connectors.rest.config import RestConnectorConfig
 from arrow_ingest.cursor import Cursor
 
 
@@ -21,15 +23,16 @@ def _json_response(payload: dict[str, Any]) -> BytesIO:
 
 
 @pytest.fixture
-def rest_config() -> Callable[..., dict[str, Any]]:
-    def build(**overrides: Any) -> dict[str, Any]:
+def rest_config() -> Callable[..., RestConnectorConfig]:
+    def build(**overrides: Any) -> RestConnectorConfig:
         config = {
+            "type": "rest",
             "url": "https://example.test/items",
             "records_path": "items",
             "schema": {"id": "int64", "title": "string"},
         }
         config.update(overrides)
-        return config
+        return RestConnectorConfig.model_validate(config)
 
     return build
 
