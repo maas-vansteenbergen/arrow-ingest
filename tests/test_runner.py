@@ -8,6 +8,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from arrow_ingest import runner
+from arrow_ingest.configuration.errors import ConfigurationError
 from arrow_ingest.connectors import ParquetConnector, RestConnector, rest
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.runner import (
@@ -39,7 +41,7 @@ def high_watermark_connector() -> RestConnector:
     ("config", "expected_type"),
     [
         ({"type": "rest"}, RestConnector),
-        ({"type": "parquet"}, ParquetConnector),
+        ({"type": "parquet", "path": "input.parquet"}, ParquetConnector),
     ],
 )
 def test_selects_configured_connector(config, expected_type) -> None:
@@ -76,6 +78,48 @@ def test_rejects_unknown_connector_type() -> None:
 def test_rejects_unknown_target_type() -> None:
     with pytest.raises(ValueError, match=r"target.type must be 'parquet' or 'duckdb'."):
         _target_from_config({"type": "sqlite"})
+
+
+@pytest.mark.parametrize(
+    ("fields", "error_field"),
+    [
+        ("", "connector.path"),
+        ("  path: ''\n", "connector.path"),
+        (
+            "  path: input.parquet\n  cursor: null\n",
+            "connector.cursor",
+        ),
+        (
+            "  path: input.parquet\n  batch_size: 0\n",
+            "connector.batch_size",
+        ),
+        (
+            "  path: input.parquet\n  batch_size: '400'\n",
+            "connector.batch_size",
+        ),
+    ],
+)
+def test_rejects_invalid_parquet_configuration_before_reading(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, fields: str, error_field: str
+) -> None:
+    configuration = tmp_path / "pipeline.yaml"
+    configuration.write_text(
+        f"connector:\n  type: parquet\n{fields}"
+        "target:\n  type: parquet\n  path: output.parquet\n  merge: replace\n",
+        encoding="utf-8",
+    )
+
+    def unexpected_read(self: ParquetConnector) -> pa.RecordBatchReader:
+        pytest.fail("Invalid configuration must fail before reading source data.")
+
+    monkeypatch.setattr(ParquetConnector, "read", unexpected_read)
+
+    with pytest.raises(ConfigurationError) as caught:
+        runner.run_pipeline(configuration)
+
+    assert str(configuration) in str(caught.value)
+    assert error_field in str(caught.value)
+    assert not (tmp_path / "output.parquet").exists()
 
 
 @pytest.mark.parametrize(
@@ -154,6 +198,7 @@ def test_runs_pipeline_with_paths_relative_to_configuration(tmp_path) -> None:
 connector:
   type: parquet
   path: ../data/products.parquet
+  batch_size: 1
 target:
   type: parquet
   path: ../output/products.parquet

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 
+from .configuration.errors import ConfigurationError
 from .runner import run_pipeline
 
 
@@ -21,7 +22,10 @@ def main(arguments: Sequence[str] | None = None) -> None:
     args = parser.parse_args(arguments)
 
     if args.command == "run":
-        result = run_pipeline(args.config)
+        try:
+            result = run_pipeline(args.config)
+        except ConfigurationError as error:
+            parser.exit(2, f"{error}\n")
         print(
             f"Wrote {result.rows_written} rows with {result.column_count} columns "
             f"to {result.destination}",
