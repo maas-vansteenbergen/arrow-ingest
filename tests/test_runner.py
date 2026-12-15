@@ -25,19 +25,21 @@ from arrow_ingest.targets.shared.merge import MergeConfiguration, MergeStrategy
 
 @pytest.fixture
 def high_watermark_connector() -> RestConnector:
-    return RestConnector(RestConnectorConfig.model_validate(
-        {
-            "type": "rest",
-            "url": "https://example.test/items",
-            "records_path": "items",
-            "schema": {"id": "int64"},
-            "cursor": {
-                "type": "high_watermark",
-                "field": "id",
-                "request_param": "after_id",
-            },
-        }
-    ))
+    return RestConnector(
+        RestConnectorConfig.model_validate(
+            {
+                "type": "rest",
+                "url": "https://example.test/items",
+                "records_path": "items",
+                "schema": {"id": "int64"},
+                "cursor": {
+                    "type": "high_watermark",
+                    "field": "id",
+                    "request_param": "after_id",
+                },
+            }
+        )
+    )
 
 
 @pytest.mark.parametrize(

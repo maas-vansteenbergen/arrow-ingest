@@ -66,9 +66,7 @@ class RestConnectorConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_composed_configuration(self) -> RestConnectorConfig:
-        if self.auth is not None and "authorization" in {
-            name.casefold() for name in self.headers
-        }:
+        if self.auth is not None and "authorization" in {name.casefold() for name in self.headers}:
             raise ValueError(
                 "connector.headers cannot define Authorization when connector.auth is configured."
             )
