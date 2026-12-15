@@ -58,7 +58,7 @@ boundaries.
     - [x] Move `targets/_scd2.py` to `targets/shared/merge/scd2.py` and update internal
       imports without changing behavior. Keep backend-specific helpers outside
       the merge package unless they belong to merge behavior.
-    - [ ] Use unprefixed filenames for these cohesive merge modules; document that
+    - [x] Use unprefixed filenames for these cohesive merge modules; document that
       only explicitly exported symbols form the supported public API. Do not
       rename unrelated private helpers or add a strategy class hierarchy.
     - [ ] Move shared merge configuration into `targets/merge/config.py` and

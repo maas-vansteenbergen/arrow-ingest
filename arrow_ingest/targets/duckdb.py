@@ -13,6 +13,7 @@ import pyarrow as pa
 from ..cursor import Cursor
 from ._duckdb_relations import row_count as duckdb_row_count
 from ._duckdb_relations import table_exists, table_schema
+from .shared.merge import MergeStrategy, parse_target_merge_configuration
 from .shared.merge.scd2 import apply_scd2, scd2_configuration
 from .shared.merge.upsert import (
     key_match_condition,
@@ -20,7 +21,6 @@ from .shared.merge.upsert import (
     validate_incoming_keys,
     validate_key_fields,
 )
-from .shared.merge import MergeStrategy, parse_target_merge_configuration
 
 
 class DuckDBTarget:

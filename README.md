@@ -135,10 +135,10 @@ example, see [Stack Overflow ingestion](./examples/stackoverflow/).
 
 ## Project status
 
-The project is in the `0.x` alpha series. Its Python APIs and declarative YAML
-configuration are experimental and may change. The supported Python API
-surface has not yet been fully defined; an exported symbol alone doesn't
-establish a separate stability guarantee.
+The project is in the `0.x` alpha series, and its Python APIs may change. YAML pipeline files are the user-facing interface. Calling `run_pipeline` from
+Python runs that same YAML workflow; it isn't a separate Python configuration
+API.
+
 
 Within a stable `0.MINOR` release line, patch releases preserve documented
 behavior, including documented YAML and Python behavior, except when a security

@@ -7,6 +7,13 @@ from collections.abc import Sequence
 import duckdb
 import pyarrow as pa
 
+__all__ = [
+    "key_match_condition",
+    "quoted_identifier",
+    "validate_incoming_keys",
+    "validate_key_fields",
+]
+
 
 def validate_key_fields(schema: pa.Schema, keys: Sequence[str]) -> None:
     missing_keys = [key for key in keys if schema.get_field_index(key) == -1]
