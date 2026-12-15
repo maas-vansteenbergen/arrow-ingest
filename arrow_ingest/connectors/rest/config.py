@@ -65,7 +65,7 @@ class RestConnectorConfig(BaseModel):
     request: RestRequestConfig | None = None
 
     @model_validator(mode="after")
-    def validate_composed_configuration(self) -> "RestConnectorConfig":
+    def validate_composed_configuration(self) -> RestConnectorConfig:
         if self.auth is not None and "authorization" in {
             name.casefold() for name in self.headers
         }:
