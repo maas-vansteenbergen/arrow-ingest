@@ -1,0 +1,1 @@
+"""Ingestion configuration handling."""

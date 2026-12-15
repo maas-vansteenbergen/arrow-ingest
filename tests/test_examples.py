@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from arrow_ingest import run_pipeline
-from arrow_ingest.connectors import rest
+from arrow_ingest.connectors.rest import connector as rest
 
 EXAMPLES_DIRECTORY = Path(__file__).parents[1] / "examples"
 

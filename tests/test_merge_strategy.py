@@ -7,7 +7,8 @@ import pytest
 import arrow_ingest
 import arrow_ingest.core as core
 import arrow_ingest.targets as targets
-from arrow_ingest.targets.merge import (
+from arrow_ingest.targets.shared import merge as shared_merge
+from arrow_ingest.targets.shared.merge import (
     MergeConfiguration,
     MergeStrategy,
     SCD2Configuration,
@@ -20,6 +21,7 @@ def test_merge_api_is_separate_from_core_contracts() -> None:
     assert targets.MergeConfiguration is MergeConfiguration
     assert targets.MergeStrategy is MergeStrategy
     assert targets.SCD2Configuration is SCD2Configuration
+    assert shared_merge.MergeConfiguration is MergeConfiguration
     for name in ("MergeConfiguration", "MergeStrategy", "SCD2Configuration"):
         assert not hasattr(arrow_ingest, name)
     assert get_type_hints(core.Target.merge.fget)["return"] is MergeConfiguration

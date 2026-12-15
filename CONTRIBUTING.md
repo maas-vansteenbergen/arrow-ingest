@@ -39,6 +39,9 @@ process.
 
 ### YAML configuration changes
 
+Follow the [YAML configuration design specification](./docs/yaml-spec.md)
+when changing configuration validation or user-facing error messages.
+
 Before updating user-facing documentation for supported YAML behavior, add or
 update configuration-behavior tests that establish the contract. Cover affected
 fields, defaults, accepted values, and validation as applicable. Once the tests

@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 from ..cursor import Cursor
 from ._scd2 import apply_scd2, scd2_configuration
 from ._upsert import key_match_condition, validate_incoming_keys, validate_key_fields
-from .merge import MergeConfiguration, MergeStrategy, parse_target_merge_configuration
+from .shared.merge import MergeConfiguration, MergeStrategy, parse_target_merge_configuration
 
 
 class ParquetTarget:

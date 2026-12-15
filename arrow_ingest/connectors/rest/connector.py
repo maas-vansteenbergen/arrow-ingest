@@ -17,11 +17,11 @@ from urllib.request import Request, urlopen
 
 import pyarrow as pa
 
-from ..cursor import Cursor
-from .rest_cursor import (
+from ...cursor import Cursor
+from .config import RestAuthConfig, RestConnectorConfig, RestCursorConfig, RestRequestConfig
+from .cursor import (
     HighWatermarkCursorConfiguration,
     cursor_request_parameters,
-    high_watermark_cursor,
     validate_cursor,
 )
 
@@ -32,6 +32,17 @@ ARROW_TYPES: dict[str, pa.DataType] = {
     "bool": pa.bool_(),
 }
 ROWS_PER_BATCH: int = 1_000
+
+
+def _cursor_configuration(
+    configured: RestCursorConfig | None,
+) -> HighWatermarkCursorConfiguration | None:
+    if configured is None:
+        return None
+    return HighWatermarkCursorConfiguration(
+        field=configured.field,
+        request_param=configured.request_param,
+    )
 
 
 @dataclass(frozen=True)
@@ -57,8 +68,8 @@ class RestConnector:
             path, and Arrow schema.
     """
 
-    def __init__(self, connector: Mapping[str, Any]) -> None:
-        self._connector = connector
+    def __init__(self, config: RestConnectorConfig) -> None:
+        self._config = config
 
     def destination_cursor_field(self) -> str | None:
         """Return the configured destination-derived cursor field.
@@ -69,8 +80,7 @@ class RestConnector:
         Raises:
             ValueError: If the configured schema or cursor is invalid.
         """
-        schema = _schema(self._connector["schema"])
-        cursor = high_watermark_cursor(self._connector.get("cursor"), schema)
+        cursor = _cursor_configuration(self._config.cursor)
         return cursor.field if cursor is not None else None
 
     def read(self) -> pa.RecordBatchReader:
@@ -96,17 +106,17 @@ class RestConnector:
         return self._read(cursor)
 
     def _read(self, cursor: Cursor | None) -> pa.RecordBatchReader:
-        schema = _schema(self._connector["schema"])
-        cursor_configuration = high_watermark_cursor(self._connector.get("cursor"), schema)
+        schema = _schema(self._config.schema_)
+        cursor_configuration = _cursor_configuration(self._config.cursor)
         validate_cursor(cursor, cursor_configuration)
         request = _request_configuration(
-            self._connector,
+            self._config,
             cursor_configuration,
             cursor,
         )
-        schema_policy = _schema_policy(self._connector.get("schema_policy"))
-        records_path = self._connector["records_path"]
-        pagination = self._connector.get("pagination")
+        schema_policy = self._config.schema_policy
+        records_path = self._config.records_path
+        pagination = self._config.pagination
         if pagination is None:
             payload = _fetch_payload(request)
             batches = _record_batches(
@@ -114,38 +124,37 @@ class RestConnector:
                 schema,
             )
         else:
-            offset_param, limit_param, page_size, total_path = _offset_pagination(pagination)
             batches = _offset_batches(
                 schema,
                 request,
                 records_path,
                 schema_policy,
-                offset_param=offset_param,
-                limit_param=limit_param,
-                page_size=page_size,
-                total_path=total_path,
+                offset_param=pagination.offset_param,
+                limit_param=pagination.limit_param,
+                page_size=pagination.page_size,
+                total_path=pagination.total_path,
             )
         return pa.RecordBatchReader.from_batches(schema, batches)
 
 
 def _request_configuration(
-    connector: Mapping[str, Any],
+    connector: RestConnectorConfig,
     cursor_configuration: HighWatermarkCursorConfiguration | None,
     cursor: Cursor | None,
 ) -> _RequestConfiguration:
-    parameters = _static_query_parameters(connector.get("params"))
+    parameters = dict(connector.params)
     parameters.update(cursor_request_parameters(cursor_configuration, cursor))
 
     return _RequestConfiguration(
         url=_with_query_parameters(
-            connector["url"],
+            connector.url,
             parameters,
         ),
         headers=_request_headers(
-            connector.get("headers"),
-            connector.get("auth"),
+            connector.headers,
+            connector.auth,
         ),
-        controls=_request_controls(connector.get("request")),
+        controls=_request_controls(connector.request),
     )
 
 
@@ -305,14 +314,6 @@ def _arrow_type(type_name: str) -> pa.DataType:
         ) from error
 
 
-def _schema_policy(value: Any) -> str:
-    if value is None:
-        return "strict"
-    if value != "strict":
-        raise ValueError("connector.schema_policy must be 'strict'.")
-    return value
-
-
 def _validate_strict_records(records: list[dict[str, Any]], schema: pa.Schema) -> None:
     expected_fields = set(schema.names)
     for record_index, record in enumerate(records):
@@ -354,65 +355,27 @@ def _get_path(payload: dict[str, Any], path: str) -> Any:
     return value
 
 
-def _offset_pagination(pagination: Any) -> tuple[str, str, int, str]:
-    if not isinstance(pagination, Mapping):
-        raise ValueError("connector.pagination must be a mapping.")
-    if pagination.get("type") != "offset":
-        raise ValueError("connector.pagination.type must be 'offset'.")
-
-    offset_param = pagination.get("offset_param")
-    limit_param = pagination.get("limit_param")
-    total_path = pagination.get("total_path")
-    if not all(
-        isinstance(value, str) and value for value in (offset_param, limit_param, total_path)
-    ):
-        raise ValueError(
-            "connector.pagination must define non-empty offset_param, limit_param, and total_path values."
-        )
-
-    page_size = pagination.get("page_size")
-    if not isinstance(page_size, int) or isinstance(page_size, bool) or page_size <= 0:
-        raise ValueError("connector.pagination.page_size must be a positive integer.")
-    return offset_param, limit_param, page_size, total_path
-
-
-def _request_headers(configured_headers: Any, auth: Any) -> dict[str, str]:
+def _request_headers(
+    configured_headers: Mapping[str, str],
+    auth: RestAuthConfig | None,
+) -> dict[str, str]:
     headers = {"User-Agent": "arrow-ingest/0.1"}
-    if configured_headers is not None:
-        if not isinstance(configured_headers, Mapping):
-            raise ValueError("connector.headers must be a mapping.")
-        for name, value in configured_headers.items():
-            if not isinstance(name, str) or not name:
-                raise ValueError("connector.headers must use non-empty string names.")
-            if not isinstance(value, str):
-                raise ValueError("connector.headers must use string values.")
-            if auth is not None and name.casefold() == "authorization":
-                raise ValueError(
-                    "connector.headers cannot define Authorization when connector.auth is configured."
-                )
-            headers[name] = value
+    headers.update(configured_headers)
 
     if auth is None:
         return headers
-    if not isinstance(auth, Mapping):
-        raise ValueError("connector.auth must be a mapping.")
-    if auth.get("type") != "bearer":
-        raise ValueError("connector.auth.type must be 'bearer'.")
-
-    token_env = auth.get("token_env")
-    if not isinstance(token_env, str) or not token_env:
-        raise ValueError("connector.auth.token_env must be a non-empty environment variable name.")
-    token = os.environ.get(token_env, "").strip()
+    token = os.environ.get(auth.token_env, "").strip()
     if not token:
         raise ValueError(
-            f"Environment variable {token_env!r} for connector bearer authentication is not set."
+            f"Environment variable {auth.token_env!r} "
+            "for connector bearer authentication is not set."
         )
 
     headers["Authorization"] = f"Bearer {token}"
     return headers
 
 
-def _request_controls(request: Any) -> _RequestControls:
+def _request_controls(request: RestRequestConfig | None) -> _RequestControls:
     if request is None:
         return _RequestControls(
             timeout_seconds=None,
@@ -420,57 +383,12 @@ def _request_controls(request: Any) -> _RequestControls:
             backoff_seconds=0,
             response_backoff_field=None,
         )
-    if not isinstance(request, Mapping):
-        raise ValueError("connector.request must be a mapping.")
-
-    timeout_seconds = request.get("timeout_seconds")
-    if timeout_seconds is not None and (
-        not isinstance(timeout_seconds, (int, float))
-        or isinstance(timeout_seconds, bool)
-        or timeout_seconds <= 0
-    ):
-        raise ValueError("connector.request.timeout_seconds must be a positive number.")
-
-    retries = request.get("retries", 0)
-    if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
-        raise ValueError("connector.request.retries must be a non-negative integer.")
-
-    backoff_seconds = request.get("backoff_seconds", 0)
-    if (
-        not isinstance(backoff_seconds, (int, float))
-        or isinstance(backoff_seconds, bool)
-        or backoff_seconds < 0
-    ):
-        raise ValueError("connector.request.backoff_seconds must be a non-negative number.")
-
-    response_backoff_field = request.get("response_backoff_field")
-    if response_backoff_field is not None and (
-        not isinstance(response_backoff_field, str) or not response_backoff_field
-    ):
-        raise ValueError("connector.request.response_backoff_field must be a non-empty string.")
-
     return _RequestControls(
-        timeout_seconds=float(timeout_seconds) if timeout_seconds is not None else None,
-        retries=retries,
-        backoff_seconds=float(backoff_seconds),
-        response_backoff_field=response_backoff_field,
+        timeout_seconds=request.timeout_seconds,
+        retries=request.retries,
+        backoff_seconds=request.backoff_seconds,
+        response_backoff_field=request.response_backoff_field,
     )
-
-
-def _static_query_parameters(parameters: Any) -> dict[str, str]:
-    if parameters is None:
-        return {}
-    if not isinstance(parameters, Mapping):
-        raise ValueError("connector.params must be a mapping.")
-
-    query_parameters: dict[str, str] = {}
-    for name, value in parameters.items():
-        if not isinstance(name, str) or not name:
-            raise ValueError("connector.params must use non-empty string names.")
-        if not isinstance(value, str):
-            raise ValueError("connector.params must use string values.")
-        query_parameters[name] = value
-    return query_parameters
 
 
 def _with_query_parameters(url: str, parameters: Mapping[str, str | int]) -> str:

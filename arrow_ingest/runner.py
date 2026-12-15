@@ -10,13 +10,17 @@ from typing import Any
 
 import pyarrow as pa
 import yaml
+from pydantic import ValidationError
 
+from .configuration.errors import ConfigurationError, format_validation_error
 from .connectors import ParquetConnector, RestConnector
 from .connectors.cursor import CursorConnector
+from .connectors.parquet.config import ParquetConnectorConfig
+from .connectors.rest.config import RestConnectorConfig
 from .core import Connector, Target
 from .targets import DuckDBTarget, ParquetTarget
 from .targets.cursor import CursorTarget
-from .targets.merge import MergeStrategy
+from .targets.shared.merge import MergeStrategy
 
 
 @dataclass(frozen=True)
@@ -55,7 +59,10 @@ def run_pipeline(config_path: str | Path) -> LoadResult:
     configuration = _resolve_local_paths(configuration, path.parent)
     connector_configuration = _required_mapping(configuration, "connector")
     target_configuration = _required_mapping(configuration, "target")
-    connector = _connector_from_config(connector_configuration)
+    try:
+        connector = _connector_from_config(connector_configuration)
+    except ConfigurationError as error:
+        raise ConfigurationError(f"Configuration error in {path}:\n{error}") from None
     destination = _target_from_config(target_configuration)
     stream = _read_connector(connector, destination)
     rows_written = destination.load(stream)
@@ -117,9 +124,17 @@ def _resolve_path(configuration: dict[str, Any], base_directory: Path) -> None:
 def _connector_from_config(config: Mapping[str, Any]) -> Connector:
     connector_type = config.get("type")
     if connector_type == "rest":
-        return RestConnector(config)
+        try:
+            validated = RestConnectorConfig.model_validate(config)
+        except ValidationError as error:
+            raise ConfigurationError(format_validation_error(error, "connector")) from None
+        return RestConnector(validated)
     if connector_type == "parquet":
-        return ParquetConnector(config)
+        try:
+            validated = ParquetConnectorConfig.model_validate(config)
+        except ValidationError as error:
+            raise ConfigurationError(format_validation_error(error, "connector")) from None
+        return ParquetConnector(validated)
     raise ValueError("connector.type must be 'rest' or 'parquet'.")
 
 

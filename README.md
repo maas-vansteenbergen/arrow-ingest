@@ -92,6 +92,10 @@ Use the REST connector for JSON APIs and the Parquet connector for local
 Parquet files. Use the Parquet target for one output file or the DuckDB target
 for one table.
 
+Parquet connector settings are validated before source or target construction.
+Missing, invalid, and unknown settings produce errors with YAML field paths.
+Set `connector.batch_size` to tune Parquet read batches; it defaults to 1,000 rows.
+
 Choose a merge strategy that matches the load:
 
 - Use `replace` for a first or full refresh.

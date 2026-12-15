@@ -35,26 +35,30 @@ boundaries.
     preserving behavior except for the explicit entry-point change below and
     running affected tests before continuing. Add focused tests and update
     related documentation with each behavior change.
-  - [ ] Define compatibility expectations for defaults, coercion, unknown
+  - [x] Define compatibility expectations for defaults, coercion, unknown
     fields, and validation errors before replacing existing validation.
   - Connector packages
-    - [ ] Move the Parquet connector into a package with `connector.py`,
+    - [x] Move the Parquet connector into a package with `connector.py`,
       preserving public imports and behavior.
-    - [ ] Move the REST connector into a package with `connector.py`,
+    - [x] Move the REST connector into a package with `connector.py`,
       preserving public imports and behavior.
-    - [ ] Add Pydantic and a Parquet connector `config.py`; replace only its
-      configuration validation, keeping data-dependent checks at runtime.
-    - [ ] Add a REST connector `config.py` with Pydantic models; replace its
+    - [x] Add Pydantic as a configuration-validation dependency.
+    - [x] Add a Parquet connector `config.py` with a Pydantic model; replace
+      its configuration validation, keeping data-dependent checks at runtime.
+    - [x] Make Parquet read batch size configurable through its configuration
+      model, retaining and documenting the existing default and validating
+      overrides. Do not use exported runtime constants as configuration.
+    - [x] Add a REST connector `config.py` with Pydantic models; replace its
       configuration validation without redesigning REST behavior.
   - Shared target merge package
-    - [ ] Convert `targets/merge.py` into `targets/shared/merge/`, preserving existing
+    - [x] Convert `targets/merge.py` into `targets/shared/merge/`, preserving existing
       public imports through `__init__.py` and keeping behavior unchanged.
-    - [ ] Move `targets/_upsert.py` to `targets/merge/upsert.py` and update
+    - [ ] Move `targets/_upsert.py` to `targets/shared/merge/upsert.py` and update
       internal imports without changing behavior.
-    - [ ] Move `targets/_scd2.py` to `targets/merge/scd2.py` and update internal
+    - [ ] Move `targets/_scd2.py` to `targets/shared/merge/scd2.py` and update internal
       imports without changing behavior. Keep backend-specific helpers outside
       the merge package unless they belong to merge behavior.
-    - [ ]Use unprefixed filenames for these cohesive merge modules; document that
+    - [ ] Use unprefixed filenames for these cohesive merge modules; document that
       only explicitly exported symbols form the supported public API. Do not
       rename unrelated private helpers or add a strategy class hierarchy.
     - [ ] Move shared merge configuration into `targets/merge/config.py` and

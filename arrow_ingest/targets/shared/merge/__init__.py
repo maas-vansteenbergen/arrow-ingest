@@ -202,3 +202,13 @@ def _required_string(value: Any, name: str) -> str:
 
 def _strategy_label(strategy: MergeStrategy) -> str:
     return "SCD2" if strategy is MergeStrategy.SCD2 else strategy.value.capitalize()
+
+
+__all__ = [
+    "MergeConfiguration",
+    "MergeStrategy",
+    "SCD2Configuration",
+    "parse_merge_configuration",
+    "parse_merge_strategy",
+    "parse_target_merge_configuration",
+]
