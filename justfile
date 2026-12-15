@@ -12,6 +12,9 @@ test:
 lint:
     uv run ruff check .
 
+typecheck:
+    uv run ty check arrow_ingest
+
 lintfix:
     uv run ruff check . --fix
 
@@ -21,7 +24,7 @@ format-check:
 format:
     uv run ruff format .
 
-check: sync lint format-check test
+check: sync lint typecheck format-check test
 
 coverage: sync
     uv run pytest --cov --cov-report=term-missing --cov-report=html --cov-report=xml

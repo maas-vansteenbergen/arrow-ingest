@@ -58,7 +58,7 @@ class ParquetTarget:
 
         value: int | None = None
         for batch in parquet_file.iter_batches(columns=[field]):
-            batch_maximum = pc.max(batch.column(0)).as_py()
+            batch_maximum = pc.max(batch.column(0)).as_py()  # ty: ignore[missing-attribute] -- PyArrow registers compute functions dynamically.
             if batch_maximum is not None and (value is None or batch_maximum > value):
                 value = batch_maximum
         return Cursor(field, value) if value is not None else None
