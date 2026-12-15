@@ -43,7 +43,15 @@ def high_watermark_connector() -> RestConnector:
 @pytest.mark.parametrize(
     ("config", "expected_type"),
     [
-        ({"type": "rest"}, RestConnector),
+        (
+            {
+                "type": "rest",
+                "url": "https://example.test/items",
+                "records_path": "items",
+                "schema": {"id": "int64"},
+            },
+            RestConnector,
+        ),
         ({"type": "parquet", "path": "input.parquet"}, ParquetConnector),
     ],
 )

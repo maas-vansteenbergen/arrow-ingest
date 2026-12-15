@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pyarrow as pa
 import pytest
+from pydantic import ValidationError
 
 from arrow_ingest.connectors import RestConnector
 from arrow_ingest.connectors.rest import connector as rest
@@ -100,19 +101,25 @@ def test_sends_destination_derived_high_watermark(
 
 
 @pytest.mark.parametrize(
-    ("cursor", "error"),
+    ("cursor", "location", "error_type", "message"),
     [
         (
             [],
-            "connector.cursor must be a mapping.",
+            ("cursor",),
+            "model_type",
+            None,
         ),
         (
             {},
-            "connector.cursor.type must be 'high_watermark'.",
+            ("cursor", "type"),
+            "missing",
+            None,
         ),
         (
             {"type": "offset"},
-            "connector.cursor.type must be 'high_watermark'.",
+            ("cursor", "type"),
+            "literal_error",
+            None,
         ),
         (
             {
@@ -120,7 +127,9 @@ def test_sends_destination_derived_high_watermark(
                 "field": "missing",
                 "request_param": "after_id",
             },
-            "connector.cursor.field 'missing' must be declared in connector.schema.",
+            (),
+            "value_error",
+            "must be declared in connector.schema",
         ),
         (
             {
@@ -128,7 +137,9 @@ def test_sends_destination_derived_high_watermark(
                 "field": "title",
                 "request_param": "after_title",
             },
-            "connector.cursor.field must have declared type 'int64'.",
+            (),
+            "value_error",
+            "must have declared type 'int64'",
         ),
         (
             {
@@ -136,19 +147,29 @@ def test_sends_destination_derived_high_watermark(
                 "field": "id",
                 "request_param": "",
             },
-            "connector.cursor.request_param must be a non-empty string.",
+            ("cursor", "request_param"),
+            "string_too_short",
+            None,
         ),
     ],
 )
 def test_rejects_invalid_high_watermark_cursor_configuration(
-    rest_config: Callable[..., dict[str, Any]],
+    rest_config: Callable[..., RestConnectorConfig],
     cursor: object,
-    error: str,
+    location: tuple[str, ...],
+    error_type: str,
+    message: str | None,
 ) -> None:
-    connector = RestConnector(rest_config(cursor=cursor))
+    with pytest.raises(ValidationError) as caught:
+        rest_config(cursor=cursor)
 
-    with pytest.raises(ValueError, match=error):
-        connector.destination_cursor_field()
+    errors = caught.value.errors(include_input=False)
+    assert any(
+        issue["loc"] == location
+        and issue["type"] == error_type
+        and (message is None or message in issue["msg"])
+        for issue in errors
+    )
 
 
 def test_strict_schema_policy_allows_null_for_nullable_fields(
@@ -221,31 +242,36 @@ def test_accepts_supported_declared_schema_types(
 
 
 @pytest.mark.parametrize(
-    ("overrides", "error"),
+    ("overrides", "expected_errors"),
     [
         (
             {"schema_policy": "cast"},
-            "connector.schema_policy must be 'strict'.",
+            {(("schema_policy",), "literal_error")},
         ),
         (
             {"params": {"page": 1}},
-            "connector.params must use string values.",
+            {(("params", "page"), "string_type")},
         ),
         (
             {"headers": {"Accept": 1}},
-            "connector.headers must use string values.",
+            {(("headers", "Accept"), "string_type")},
         ),
         (
             {"auth": {"type": "basic"}},
-            "connector.auth.type must be 'bearer'.",
+            {(("auth", "type"), "literal_error"), (("auth", "token_env"), "missing")},
         ),
         (
             {"pagination": {"type": "cursor"}},
-            "connector.pagination.type must be 'offset'.",
+            {(("pagination", "type"), "literal_error")},
         ),
         (
             {"pagination": {"type": "offset"}},
-            "connector.pagination must define non-empty offset_param, limit_param, and total_path values.",
+            {
+                (("pagination", "offset_param"), "missing"),
+                (("pagination", "limit_param"), "missing"),
+                (("pagination", "page_size"), "missing"),
+                (("pagination", "total_path"), "missing"),
+            },
         ),
         (
             {
@@ -257,36 +283,36 @@ def test_accepts_supported_declared_schema_types(
                     "total_path": "total",
                 }
             },
-            "connector.pagination.page_size must be a positive integer.",
+            {(("pagination", "page_size"), "int_type")},
         ),
         (
             {"request": {"timeout_seconds": 0}},
-            "connector.request.timeout_seconds must be a positive number.",
+            {(("request", "timeout_seconds"), "greater_than")},
         ),
         (
             {"request": {"retries": -1}},
-            "connector.request.retries must be a non-negative integer.",
+            {(("request", "retries"), "greater_than_equal")},
         ),
         (
             {"request": {"backoff_seconds": -1}},
-            "connector.request.backoff_seconds must be a non-negative number.",
+            {(("request", "backoff_seconds"), "greater_than_equal")},
         ),
         (
             {"request": {"response_backoff_field": ""}},
-            "connector.request.response_backoff_field must be a non-empty string.",
+            {(("request", "response_backoff_field"), "string_too_short")},
         ),
     ],
 )
 def test_rejects_invalid_rest_configuration_values(
-    rest_config: Callable[..., dict[str, Any]],
-    mock_json_response: Callable[[dict[str, Any]], None],
+    rest_config: Callable[..., RestConnectorConfig],
     overrides: dict[str, Any],
-    error: str,
+    expected_errors: set[tuple[tuple[str, ...], str]],
 ) -> None:
-    mock_json_response({"items": [{"id": 1, "title": "first"}]})
+    with pytest.raises(ValidationError) as caught:
+        rest_config(**overrides)
 
-    with pytest.raises(ValueError, match=error):
-        RestConnector(rest_config(**overrides)).read()
+    errors = {(issue["loc"], issue["type"]) for issue in caught.value.errors(include_input=False)}
+    assert expected_errors <= errors
 
 
 def test_sends_bearer_token_from_environment(
