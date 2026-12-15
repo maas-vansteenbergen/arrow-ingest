@@ -181,6 +181,7 @@ def _new_version_rows(relation: str, configuration: SCD2Configuration) -> str:
 
 
 def scd2_configuration(merge: MergeConfiguration) -> SCD2Configuration:
-    if merge.scd2 is None:
+    configuration = merge.scd2
+    if configuration is None:
         raise AssertionError("SCD2 merge configuration is missing SCD2 settings.")
-    return merge.scd2
+    return configuration

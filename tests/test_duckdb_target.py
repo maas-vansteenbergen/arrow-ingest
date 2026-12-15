@@ -14,7 +14,7 @@ from arrow_ingest.targets._duckdb_relations import row_count, table_exists
 from arrow_ingest.targets.shared.merge import (
     MergeConfiguration,
     MergeStrategy,
-    SCD2Configuration,
+    parse_merge_configuration,
 )
 
 
@@ -87,7 +87,7 @@ def test_appends_arrow_batches_to_existing_table(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3]}, schema=schema)],
     )
 
-    row_count = _target(database, MergeConfiguration(MergeStrategy.APPEND)).load(reader)
+    row_count = _target(database, _merge(MergeStrategy.APPEND)).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id FROM products ORDER BY id").fetchall()
@@ -147,7 +147,7 @@ def test_upserts_arrow_batches_by_key(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3], "title": ["updated", "three"]})],
     )
 
-    row_count = _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
+    row_count = _target(database, _merge(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id, title FROM products ORDER BY id").fetchall()
@@ -166,7 +166,7 @@ def test_rejects_upsert_with_null_keys(tmp_path) -> None:
     with pytest.raises(ValueError, match="Incoming upsert keys must not be null."):
         _target(
             tmp_path / "warehouse.duckdb",
-            MergeConfiguration(MergeStrategy.UPSERT, ("id",)),
+            _merge(MergeStrategy.UPSERT, ("id",)),
         ).load(reader)
 
 
@@ -192,7 +192,7 @@ def test_upserts_by_composite_key(tmp_path) -> None:
         ],
     )
 
-    _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id", "version"))).load(reader)
+    _target(database, _merge(MergeStrategy.UPSERT, ("id", "version"))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute(
@@ -217,7 +217,7 @@ def test_rejects_upsert_with_a_different_schema(tmp_path) -> None:
         ValueError,
         match="Cannot upsert an Arrow stream with a different schema to DuckDB output.",
     ):
-        _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
+        _target(database, _merge(MergeStrategy.UPSERT, ("id",))).load(reader)
 
 
 def test_rolls_back_failed_upsert(tmp_path) -> None:
@@ -232,7 +232,7 @@ def test_rolls_back_failed_upsert(tmp_path) -> None:
     )
 
     with pytest.raises(duckdb.ConstraintException):
-        _target(database, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
+        _target(database, _merge(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     with duckdb.connect(str(database)) as connection:
         rows = connection.execute("SELECT id, title FROM products").fetchall()
@@ -333,16 +333,16 @@ def test_rejects_out_of_order_scd2_versions(tmp_path) -> None:
 
 
 def _scd2_merge() -> MergeConfiguration:
-    return MergeConfiguration(
-        MergeStrategy.SCD2,
-        ("id",),
-        SCD2Configuration(
-            tracked_fields=("title",),
-            effective_at="version",
-            valid_from="valid_from",
-            valid_to="valid_to",
-            is_current="is_current",
-        ),
+    return parse_merge_configuration(
+        {
+            "strategy": "scd2",
+            "keys": ["id"],
+            "tracked_fields": ["title"],
+            "effective_at": "version",
+            "valid_from": "valid_from",
+            "valid_to": "valid_to",
+            "is_current": "is_current",
+        }
     )
 
 
@@ -351,7 +351,7 @@ def _target(
     merge: MergeConfiguration | None = None,
 ) -> DuckDBTarget:
     if merge is None:
-        merge = MergeConfiguration(MergeStrategy.REPLACE)
+        merge = _merge(MergeStrategy.REPLACE)
     merge_configuration: dict[str, object] = {
         "strategy": merge.strategy.value,
         "keys": list(merge.keys),
@@ -375,3 +375,9 @@ def _target(
             "merge": merge_configuration,
         }
     )
+
+
+def _merge(strategy: MergeStrategy, keys: tuple[str, ...] = ()) -> MergeConfiguration:
+    if keys:
+        return parse_merge_configuration({"strategy": strategy.value, "keys": list(keys)})
+    return parse_merge_configuration(strategy.value)

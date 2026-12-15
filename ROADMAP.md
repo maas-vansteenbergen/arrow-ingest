@@ -61,7 +61,7 @@ boundaries.
     - [x] Use unprefixed filenames for these cohesive merge modules; document that
       only explicitly exported symbols form the supported public API. Do not
       rename unrelated private helpers or add a strategy class hierarchy.
-    - [ ] Move shared merge configuration into `targets/merge/config.py` and
+    - [x] Move shared merge configuration into `targets/merge/config.py` and
       replace its validation with Pydantic before either target composes these
       models. Preserve accepted YAML forms and retain data-dependent runtime
       checks.

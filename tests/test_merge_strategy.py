@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
 from arrow_ingest.targets.shared.merge import (
-    MergeConfiguration,
     MergeStrategy,
     SCD2Configuration,
     parse_merge_configuration,
@@ -11,10 +11,22 @@ from arrow_ingest.targets.shared.merge import (
 )
 
 
-@pytest.mark.parametrize("strategy", [MergeStrategy.REPLACE, MergeStrategy.APPEND])
-def test_parses_supported_strategy(strategy: MergeStrategy) -> None:
+@pytest.mark.parametrize(
+    ("configuration", "strategy"),
+    [
+        ("replace", MergeStrategy.REPLACE),
+        ({"strategy": "replace"}, MergeStrategy.REPLACE),
+        ("append", MergeStrategy.APPEND),
+        ({"strategy": "append"}, MergeStrategy.APPEND),
+    ],
+)
+def test_parses_supported_strategy(configuration: object, strategy: MergeStrategy) -> None:
     assert parse_merge_strategy(strategy.value) is strategy
-    assert parse_merge_configuration(strategy.value) == MergeConfiguration(strategy)
+    merge = parse_merge_configuration(configuration)
+
+    assert merge.strategy is strategy
+    assert merge.keys == ()
+    assert merge.scd2 is None
 
 
 def test_parses_upsert_configuration() -> None:
@@ -24,11 +36,9 @@ def test_parses_upsert_configuration() -> None:
     assert merge.keys == ("id", "version")
 
 
-def test_rejects_direct_upsert_configuration_without_keys() -> None:
-    with pytest.raises(
-        ValueError, match="Upsert merge configurations must define one or more keys."
-    ):
-        MergeConfiguration(MergeStrategy.UPSERT)
+def test_rejects_scalar_upsert_without_keys() -> None:
+    with pytest.raises(ValidationError):
+        parse_merge_configuration("upsert")
 
 
 def test_parses_scd2_configuration() -> None:
@@ -44,99 +54,74 @@ def test_parses_scd2_configuration() -> None:
         }
     )
 
-    assert merge == MergeConfiguration(
-        MergeStrategy.SCD2,
-        ("id",),
-        SCD2Configuration(
-            tracked_fields=("title",),
-            effective_at="version",
-            valid_from="valid_from",
-            valid_to="valid_to",
-            is_current="is_current",
-        ),
+    assert merge.strategy is MergeStrategy.SCD2
+    assert merge.keys == ("id",)
+    assert merge.scd2 == SCD2Configuration(
+        tracked_fields=("title",),
+        effective_at="version",
+        valid_from="valid_from",
+        valid_to="valid_to",
+        is_current="is_current",
     )
 
 
 @pytest.mark.parametrize(
-    ("configuration", "error"),
+    "configuration",
     [
-        (
-            None,
-            "merge must be a strategy string or a mapping.",
-        ),
-        (
-            {},
-            "merge.strategy must be a string.",
-        ),
-        (
-            "upsert",
-            "merge upsert must define one or more keys.",
-        ),
-        (
-            "scd2",
-            "merge scd2 must be a mapping.",
-        ),
-        (
-            {"strategy": "append", "keys": ["id"]},
-            "Merge strategy 'append' does not accept keys.",
-        ),
-        (
-            {"strategy": "upsert"},
-            "Upsert merge configurations must define one or more keys.",
-        ),
-        (
-            {"strategy": "upsert", "keys": "id"},
-            "merge.keys must be a list of non-empty strings.",
-        ),
-        (
-            {"strategy": "upsert", "keys": ["id", "id"]},
-            "merge keys must not contain duplicates.",
-        ),
-        (
-            {
-                "strategy": "upsert",
-                "keys": ["id"],
-                "effective_at": "version",
-            },
-            "merge strategy 'upsert' does not support fields: effective_at.",
-        ),
-        (
-            {
-                "strategy": "scd2",
-                "keys": ["id"],
-                "tracked_fields": [],
-                "effective_at": "version",
-                "valid_from": "valid_from",
-                "valid_to": "valid_to",
-                "is_current": "is_current",
-            },
-            "SCD2 tracked fields must be non-empty strings.",
-        ),
-        (
-            {
-                "strategy": "scd2",
-                "keys": ["id"],
-                "tracked_fields": ["id"],
-                "effective_at": "version",
-                "valid_from": "valid_from",
-                "valid_to": "valid_to",
-                "is_current": "is_current",
-            },
-            "SCD2 tracked fields must not include key fields.",
-        ),
+        None,
+        {},
+        "upsert",
+        "scd2",
+        {"strategy": "append", "keys": ["id"]},
+        {"strategy": "append", "effective_at": None},
+        {"strategy": "upsert"},
+        {"strategy": "upsert", "keys": "id"},
+        {"strategy": "upsert", "keys": [""]},
+        {"strategy": "upsert", "keys": ["id", "id"]},
+        {"strategy": "upsert", "keys": ["id"], "effective_at": "version"},
+        {
+            "strategy": "scd2",
+            "keys": ["id"],
+            "tracked_fields": ["title", "title"],
+            "effective_at": "version",
+            "valid_from": "valid_from",
+            "valid_to": "valid_to",
+            "is_current": "is_current",
+        },
+        {
+            "strategy": "scd2",
+            "keys": ["id"],
+            "tracked_fields": [],
+            "effective_at": "version",
+            "valid_from": "valid_from",
+            "valid_to": "valid_to",
+            "is_current": "is_current",
+        },
+        {
+            "strategy": "scd2",
+            "keys": ["id"],
+            "tracked_fields": ["id"],
+            "effective_at": "version",
+            "valid_from": "valid_from",
+            "valid_to": "valid_to",
+            "is_current": "is_current",
+        },
+        {
+            "strategy": "scd2",
+            "keys": ["id"],
+            "tracked_fields": ["title"],
+            "effective_at": "version",
+            "valid_from": "valid_from",
+            "valid_to": "valid_from",
+            "is_current": "is_current",
+        },
     ],
 )
-def test_rejects_invalid_merge_configuration(
-    configuration: object,
-    error: str,
-) -> None:
-    with pytest.raises(ValueError, match=error):
+def test_rejects_invalid_merge_configuration(configuration: object) -> None:
+    with pytest.raises(ValidationError):
         parse_merge_configuration(configuration)
 
 
 def test_rejects_unsupported_strategy() -> None:
-    with pytest.raises(
-        ValueError,
-        match=r"Unsupported merge strategy 'merge'. Supported strategies: append, replace, scd2, upsert.",
-    ):
+    with pytest.raises(ValidationError):
         parse_merge_strategy("merge")
