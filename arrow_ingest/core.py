@@ -6,7 +6,7 @@ from typing import Protocol
 
 import pyarrow as pa
 
-from .targets.merge.config import MergeConfiguration as _MergeConfiguration
+from .targets.shared.merge.config import MergeConfiguration as _MergeConfiguration
 
 
 class Connector(Protocol):

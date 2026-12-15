@@ -9,7 +9,7 @@ import pyarrow as pa
 
 from ..._duckdb_relations import row_count as duckdb_row_count
 from ..._duckdb_relations import table_exists, table_schema
-from . import MergeConfiguration, SCD2Configuration
+from .config import MergeConfiguration, SCD2Configuration
 from .upsert import key_match_condition, quoted_identifier, validate_incoming_keys
 
 __all__ = ["apply_scd2", "scd2_configuration"]

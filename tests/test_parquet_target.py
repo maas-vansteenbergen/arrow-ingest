@@ -8,7 +8,7 @@ import pytest
 
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.targets import ParquetTarget
-from arrow_ingest.targets.merge.config import (
+from arrow_ingest.targets.shared.merge.config import (
     MergeConfiguration,
     MergeStrategy,
     parse_merge_configuration,

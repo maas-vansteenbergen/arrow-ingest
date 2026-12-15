@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from arrow_ingest.targets.shared.merge import (
+from arrow_ingest.targets.shared.merge.config import (
     MergeStrategy,
     SCD2Configuration,
     parse_merge_configuration,

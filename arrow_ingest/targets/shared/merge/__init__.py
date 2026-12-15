@@ -1,6 +1,6 @@
-"""Shared merge operations and backwards-compatible configuration exports."""
+"""Shared merge operations and configuration."""
 
-from ...merge.config import (
+from .config import (
     MergeConfiguration,
     MergeStrategy,
     SCD2Configuration,

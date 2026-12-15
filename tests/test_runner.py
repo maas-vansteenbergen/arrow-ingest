@@ -20,7 +20,7 @@ from arrow_ingest.runner import (
     _target_from_config,
 )
 from arrow_ingest.targets import DuckDBTarget, ParquetTarget
-from arrow_ingest.targets.merge.config import MergeStrategy, parse_merge_configuration
+from arrow_ingest.targets.shared.merge.config import MergeStrategy, parse_merge_configuration
 
 
 @pytest.fixture

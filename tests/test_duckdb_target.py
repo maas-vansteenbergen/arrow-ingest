@@ -11,7 +11,7 @@ from arrow_ingest.cursor import Cursor
 from arrow_ingest.targets import DuckDBTarget
 from arrow_ingest.targets import duckdb as duckdb_target
 from arrow_ingest.targets._duckdb_relations import row_count, table_exists
-from arrow_ingest.targets.shared.merge import (
+from arrow_ingest.targets.shared.merge.config import (
     MergeConfiguration,
     MergeStrategy,
     parse_merge_configuration,
