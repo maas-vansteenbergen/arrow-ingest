@@ -20,7 +20,7 @@ from ._upsert import (
     validate_incoming_keys,
     validate_key_fields,
 )
-from .merge import MergeStrategy, parse_target_merge_configuration
+from .shared.merge import MergeStrategy, parse_target_merge_configuration
 
 
 class DuckDBTarget:

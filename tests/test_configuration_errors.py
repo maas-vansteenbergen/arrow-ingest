@@ -5,7 +5,7 @@ from pydantic import BaseModel, ValidationError
 
 from arrow_ingest.configuration.errors import format_validation_error
 from arrow_ingest.connectors.parquet.config import ParquetConnectorConfig
-from arrow_ingest.targets.merge import MergeStrategy
+from arrow_ingest.targets.shared.merge import MergeStrategy
 
 
 def test_shows_literal_choices_without_supplied_value() -> None:

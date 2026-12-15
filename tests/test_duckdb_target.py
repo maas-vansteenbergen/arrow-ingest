@@ -8,7 +8,11 @@ import pytest
 
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.targets import DuckDBTarget
-from arrow_ingest.targets.merge import MergeConfiguration, MergeStrategy, SCD2Configuration
+from arrow_ingest.targets.shared.merge import (
+    MergeConfiguration,
+    MergeStrategy,
+    SCD2Configuration,
+)
 
 
 @pytest.mark.parametrize(

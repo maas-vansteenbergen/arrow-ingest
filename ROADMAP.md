@@ -51,7 +51,7 @@ boundaries.
     - [x] Add a REST connector `config.py` with Pydantic models; replace its
       configuration validation without redesigning REST behavior.
   - Shared target merge package
-    - [ ] Convert `targets/merge.py` into `targets/shared/merge/`, preserving existing
+    - [x] Convert `targets/merge.py` into `targets/shared/merge/`, preserving existing
       public imports through `__init__.py` and keeping behavior unchanged.
     - [ ] Move `targets/_upsert.py` to `targets/shared/merge/upsert.py` and update
       internal imports without changing behavior.
