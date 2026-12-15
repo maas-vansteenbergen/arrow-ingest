@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import create_autospec
 
 import duckdb
 import pyarrow as pa
@@ -8,6 +9,8 @@ import pytest
 
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.targets import DuckDBTarget
+from arrow_ingest.targets import duckdb as duckdb_target
+from arrow_ingest.targets._duckdb_relations import row_count, table_exists
 from arrow_ingest.targets.shared.merge import (
     MergeConfiguration,
     MergeStrategy,
@@ -102,6 +105,35 @@ def test_reads_high_watermark_cursor_from_existing_table(tmp_path) -> None:
     cursor = _target(database).read_cursor("id")
 
     assert cursor == Cursor(field="id", value=4)
+
+
+@pytest.mark.parametrize(
+    ("query", "message"),
+    [
+        (table_exists, "DuckDB table existence query returned no row."),
+        (row_count, "DuckDB row count query returned no row."),
+    ],
+)
+def test_rejects_missing_duckdb_query_row(query, message: str) -> None:
+    connection = create_autospec(duckdb.DuckDBPyConnection, instance=True)
+    connection.execute.return_value.fetchone.return_value = None
+
+    with pytest.raises(RuntimeError, match=message):
+        query(connection, "products")
+
+
+def test_rejects_missing_duckdb_cursor_query_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connection = create_autospec(duckdb.DuckDBPyConnection, instance=True)
+    connection.execute.return_value.fetchone.return_value = None
+    monkeypatch.setattr(duckdb_target, "_connect", lambda _: connection)
+    monkeypatch.setattr(duckdb_target, "table_exists", lambda *_: True)
+
+    with pytest.raises(RuntimeError, match="DuckDB cursor query returned no row."):
+        _target(tmp_path / "warehouse.duckdb").read_cursor("id")
+
+    connection.close.assert_called_once()
 
 
 def test_upserts_arrow_batches_by_key(tmp_path) -> None:

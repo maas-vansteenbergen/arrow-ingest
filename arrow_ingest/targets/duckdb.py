@@ -54,9 +54,12 @@ class DuckDBTarget:
         try:
             if not table_exists(connection, self._table):
                 return None
-            value = connection.execute(
+            row = connection.execute(
                 f"SELECT max({quoted_identifier(field)}) FROM {quoted_identifier(self._table)}"
-            ).fetchone()[0]
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("DuckDB cursor query returned no row.")
+            value = row[0]
         finally:
             connection.close()
 

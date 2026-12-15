@@ -23,6 +23,7 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --all-groups
       - run: uv run ruff check .
+      - run: uv run ty check arrow_ingest
       - run: uv run ruff format --check .
       - run: uv run pytest
 
