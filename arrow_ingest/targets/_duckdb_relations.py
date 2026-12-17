@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import duckdb
 
-from .shared.merge.upsert import quoted_identifier
+from .shared._sql import quoted_identifier
 
 
 def table_exists(connection: duckdb.DuckDBPyConnection, table: str) -> bool:

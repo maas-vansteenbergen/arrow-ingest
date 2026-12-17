@@ -7,6 +7,8 @@ from collections.abc import Sequence
 import duckdb
 import pyarrow as pa
 
+from ..._sql import quoted_identifier
+
 __all__ = [
     "key_match_condition",
     "quoted_identifier",
@@ -52,5 +54,3 @@ def key_match_condition(
     )
 
 
-def quoted_identifier(identifier: str) -> str:
-    return '"' + identifier.replace('"', '""') + '"'

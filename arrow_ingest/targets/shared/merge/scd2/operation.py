@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import duckdb
 import pyarrow as pa
 
-from ..._duckdb_relations import row_count as duckdb_row_count
-from ..._duckdb_relations import table_exists, table_schema
-from .config import MergeConfiguration, SCD2Configuration
-from .upsert import key_match_condition, quoted_identifier, validate_incoming_keys
+from ...._duckdb_relations import row_count as duckdb_row_count
+from ...._duckdb_relations import table_exists, table_schema
+from ..upsert import key_match_condition, quoted_identifier, validate_incoming_keys
+from .config import SCD2Configuration
+
+if TYPE_CHECKING:
+    from ..config import MergeConfiguration
 
 __all__ = ["apply_scd2", "scd2_configuration"]
 
