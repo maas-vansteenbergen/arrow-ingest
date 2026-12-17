@@ -1,1 +1,1 @@
-"""Private merge strategy configuration models."""
+"""Merge strategy configuration models."""
