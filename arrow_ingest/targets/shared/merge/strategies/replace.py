@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import field_validator
 
-from .base import MergeStrategy, MergeConfigurationBase, _reject_strategy_keys
+from .base import MergeConfigurationBase, MergeStrategy, _reject_strategy_keys
 
 
 class ReplaceMergeConfiguration(MergeConfigurationBase):

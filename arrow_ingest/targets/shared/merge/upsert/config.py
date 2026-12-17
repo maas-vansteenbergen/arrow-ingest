@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from ..strategies.base import FieldNames, MergeStrategy, MergeConfigurationBase
+from ..strategies.base import FieldNames, MergeConfigurationBase, MergeStrategy
 
 
 class UpsertMergeConfiguration(MergeConfigurationBase):
