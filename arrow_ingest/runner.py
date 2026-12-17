@@ -20,7 +20,7 @@ from .connectors.rest.config import RestConnectorConfig
 from .core import Connector, Target
 from .targets import DuckDBTarget, ParquetTarget
 from .targets.cursor import CursorTarget
-from .targets.shared.merge import MergeStrategy
+from .targets.shared.merge.config import MergeStrategy
 
 
 @dataclass(frozen=True)

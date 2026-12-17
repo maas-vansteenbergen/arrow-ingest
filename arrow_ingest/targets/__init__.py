@@ -3,7 +3,7 @@
 from .cursor import CursorTarget
 from .duckdb import DuckDBTarget
 from .parquet import ParquetTarget
-from .shared.merge import MergeConfiguration, MergeStrategy, SCD2Configuration
+from .shared.merge.config import MergeConfiguration, MergeStrategy, SCD2Configuration
 
 __all__ = [
     "CursorTarget",

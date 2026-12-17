@@ -7,6 +7,15 @@ from collections.abc import Sequence
 import duckdb
 import pyarrow as pa
 
+from ..._sql import quoted_identifier
+
+__all__ = [
+    "key_match_condition",
+    "quoted_identifier",
+    "validate_incoming_keys",
+    "validate_key_fields",
+]
+
 
 def validate_key_fields(schema: pa.Schema, keys: Sequence[str]) -> None:
     missing_keys = [key for key in keys if schema.get_field_index(key) == -1]
@@ -43,7 +52,3 @@ def key_match_condition(
         f"{left_relation}.{quoted_identifier(key)} = {right_relation}.{quoted_identifier(key)}"
         for key in keys
     )
-
-
-def quoted_identifier(identifier: str) -> str:
-    return '"' + identifier.replace('"', '""') + '"'

@@ -53,15 +53,15 @@ boundaries.
   - Shared target merge package
     - [x] Convert `targets/merge.py` into `targets/shared/merge/`, preserving existing
       public imports through `__init__.py` and keeping behavior unchanged.
-    - [ ] Move `targets/_upsert.py` to `targets/shared/merge/upsert.py` and update
+    - [x] Move `targets/_upsert.py` to `targets/shared/merge/upsert.py` and update
       internal imports without changing behavior.
-    - [ ] Move `targets/_scd2.py` to `targets/shared/merge/scd2.py` and update internal
+    - [x] Move `targets/_scd2.py` to `targets/shared/merge/scd2.py` and update internal
       imports without changing behavior. Keep backend-specific helpers outside
       the merge package unless they belong to merge behavior.
-    - [ ] Use unprefixed filenames for these cohesive merge modules; document that
+    - [x] Use unprefixed filenames for these cohesive merge modules; document that
       only explicitly exported symbols form the supported public API. Do not
       rename unrelated private helpers or add a strategy class hierarchy.
-    - [ ] Move shared merge configuration into `targets/merge/config.py` and
+    - [x] Move shared merge configuration into `targets/shared/merge/config.py` and
       replace its validation with Pydantic before either target composes these
       models. Preserve accepted YAML forms and retain data-dependent runtime
       checks.

@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import duckdb
 import pyarrow as pa
 
-from ._duckdb_relations import row_count as duckdb_row_count
-from ._duckdb_relations import table_exists, table_schema
-from ._upsert import key_match_condition, quoted_identifier, validate_incoming_keys
-from .shared.merge import MergeConfiguration, SCD2Configuration
+from ...._duckdb_relations import row_count as duckdb_row_count
+from ...._duckdb_relations import table_exists, table_schema
+from ..upsert import key_match_condition, quoted_identifier, validate_incoming_keys
+from .config import SCD2Configuration
+
+if TYPE_CHECKING:
+    from ..config import MergeConfiguration
+
+__all__ = ["apply_scd2", "scd2_configuration"]
 
 
 def apply_scd2(
@@ -179,6 +185,7 @@ def _new_version_rows(relation: str, configuration: SCD2Configuration) -> str:
 
 
 def scd2_configuration(merge: MergeConfiguration) -> SCD2Configuration:
-    if merge.scd2 is None:
+    configuration = merge.scd2
+    if configuration is None:
         raise AssertionError("SCD2 merge configuration is missing SCD2 settings.")
-    return merge.scd2
+    return configuration

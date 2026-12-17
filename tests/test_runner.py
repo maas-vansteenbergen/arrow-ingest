@@ -20,7 +20,7 @@ from arrow_ingest.runner import (
     _target_from_config,
 )
 from arrow_ingest.targets import DuckDBTarget, ParquetTarget
-from arrow_ingest.targets.shared.merge import MergeConfiguration, MergeStrategy
+from arrow_ingest.targets.shared.merge.config import MergeStrategy, parse_merge_configuration
 
 
 @pytest.fixture
@@ -180,7 +180,7 @@ def test_rejects_target_without_cursor_capability(
     high_watermark_connector: RestConnector,
 ) -> None:
     class TargetWithoutCursor:
-        merge = MergeConfiguration(MergeStrategy.APPEND)
+        merge = parse_merge_configuration("append")
 
         def load(self, stream: pa.RecordBatchReader) -> int:
             return 0

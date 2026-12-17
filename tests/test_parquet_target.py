@@ -8,10 +8,10 @@ import pytest
 
 from arrow_ingest.cursor import Cursor
 from arrow_ingest.targets import ParquetTarget
-from arrow_ingest.targets.shared.merge import (
+from arrow_ingest.targets.shared.merge.config import (
     MergeConfiguration,
     MergeStrategy,
-    SCD2Configuration,
+    parse_merge_configuration,
 )
 
 
@@ -47,7 +47,7 @@ def test_appends_arrow_batches_to_existing_output(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3]}, schema=schema)],
     )
 
-    row_count = _target(destination, MergeConfiguration(MergeStrategy.APPEND)).load(reader)
+    row_count = _target(destination, _merge(MergeStrategy.APPEND)).load(reader)
 
     assert row_count == 2
     assert pq.read_table(destination).column("id").to_pylist() == [1, 2, 3]
@@ -65,7 +65,7 @@ def test_rejects_append_with_a_different_schema(tmp_path) -> None:
         ValueError,
         match="Cannot append an Arrow stream with a different schema to Parquet output.",
     ):
-        _target(destination, MergeConfiguration(MergeStrategy.APPEND)).load(reader)
+        _target(destination, _merge(MergeStrategy.APPEND)).load(reader)
 
 
 def test_reads_high_watermark_cursor_from_existing_output(tmp_path) -> None:
@@ -89,7 +89,7 @@ def test_upserts_arrow_batches_by_key(tmp_path) -> None:
         [pa.RecordBatch.from_pydict({"id": [2, 3], "title": ["updated", "three"]})],
     )
 
-    row_count = _target(destination, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
+    row_count = _target(destination, _merge(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     assert row_count == 2
     assert pq.read_table(destination).to_pylist() == [
@@ -109,7 +109,7 @@ def test_rejects_upsert_with_duplicate_keys(tmp_path) -> None:
     )
 
     with pytest.raises(ValueError, match="Incoming upsert keys must be unique within a load."):
-        _target(destination, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
+        _target(destination, _merge(MergeStrategy.UPSERT, ("id",))).load(reader)
 
     assert pq.read_table(destination).column("id").to_pylist() == [2]
 
@@ -127,7 +127,7 @@ def test_rejects_upsert_with_a_different_schema(tmp_path) -> None:
         ValueError,
         match="Cannot upsert an Arrow stream with a different schema to Parquet output.",
     ):
-        _target(destination, MergeConfiguration(MergeStrategy.UPSERT, ("id",))).load(reader)
+        _target(destination, _merge(MergeStrategy.UPSERT, ("id",))).load(reader)
 
 
 def test_tracks_scd2_history(tmp_path) -> None:
@@ -193,16 +193,16 @@ def test_tracks_scd2_history(tmp_path) -> None:
 
 
 def _scd2_merge() -> MergeConfiguration:
-    return MergeConfiguration(
-        MergeStrategy.SCD2,
-        ("id",),
-        SCD2Configuration(
-            tracked_fields=("title",),
-            effective_at="version",
-            valid_from="valid_from",
-            valid_to="valid_to",
-            is_current="is_current",
-        ),
+    return parse_merge_configuration(
+        {
+            "strategy": "scd2",
+            "keys": ["id"],
+            "tracked_fields": ["title"],
+            "effective_at": "version",
+            "valid_from": "valid_from",
+            "valid_to": "valid_to",
+            "is_current": "is_current",
+        }
     )
 
 
@@ -211,7 +211,7 @@ def _target(
     merge: MergeConfiguration | None = None,
 ) -> ParquetTarget:
     if merge is None:
-        merge = MergeConfiguration(MergeStrategy.REPLACE)
+        merge = _merge(MergeStrategy.REPLACE)
     merge_configuration: dict[str, object] = {
         "strategy": merge.strategy.value,
         "keys": list(merge.keys),
@@ -229,3 +229,9 @@ def _target(
     elif merge.strategy in (MergeStrategy.REPLACE, MergeStrategy.APPEND):
         merge_configuration = {"strategy": merge.strategy.value}
     return ParquetTarget({"path": str(destination), "merge": merge_configuration})
+
+
+def _merge(strategy: MergeStrategy, keys: tuple[str, ...] = ()) -> MergeConfiguration:
+    if keys:
+        return parse_merge_configuration({"strategy": strategy.value, "keys": list(keys)})
+    return parse_merge_configuration(strategy.value)
