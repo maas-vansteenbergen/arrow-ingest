@@ -52,5 +52,3 @@ def key_match_condition(
         f"{left_relation}.{quoted_identifier(key)} = {right_relation}.{quoted_identifier(key)}"
         for key in keys
     )
-
-
